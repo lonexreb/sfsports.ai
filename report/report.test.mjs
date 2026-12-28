@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { clip, usable } from './film.mjs';
-import { makeReport, makeReports, joinSeason, seasonOf } from './make.mjs';
+import { correction } from './edits.mjs';
+import { makeReport, makeReports, joinSeason, pick, seasonOf } from './make.mjs';
 
 const league = JSON.parse(readFileSync(new URL('../games/league.json', import.meta.url)));
 // Each saved page has its own team codes, so give every game different ones.
@@ -41,4 +42,32 @@ test('clips: running clock, stopped clock, hidden clock, wrong number of periods
   assert.equal(clip(t, { period: 1, clock: 100 }), null);
   assert.equal(clip(t, { period: 1, clock: 599, about: true }).sure, false);
   assert.equal(usable(t, 2), true); assert.equal(usable(t, 4), false); assert.equal(usable([], 2), false);
+});
+test('an accepted correction moves the play in this report and leaves the official record alone', () => {
+  const records = saved(league[0]), g = records[7], before = JSON.stringify(records), s = joinSeason(records), game = s.games.find(x => x.id === g.id);
+  const shot = game.events.find(e => e.type === 'shot' && e.made && e.team === s.us && e.kind === 'layup'), c = correction(s, game, shot.id, 'missed');
+  assert.match(c.words, /^Layup, made\. .*You said it missed\.$/);
+  const row = { game_id: g.id, event_id: shot.id, field: c.field, to_value: c.to }, [was, now] = [[], [row]].map(corrections => makeReports(records, g.date, { corrections })[0].report);
+  const layups = r => r.story.parts[0].us;
+  assert.equal(layups(now).points, layups(was).points - 2); assert.equal(layups(now).tries, layups(was).tries); assert.ok(!layups(now).plays.includes(shot.id));
+  assert.equal(now.us.points, was.us.points); assert.match(now.recount, new RegExp(`add up to ${was.us.points - 2}-${was.them.points}`)); assert.equal(was.recount, null);
+  assert.equal(JSON.stringify(records), before);
+  // What does not fit the play is refused when said, and ignored when it is already saved.
+  for (const bad of [['made'], ['nosteal'], ['player', '999'], ['player', shot.player], ['constructor']]) assert.equal(correction(s, game, shot.id, ...bad), null);
+  assert.deepEqual(makeReports(records, g.date, { corrections: [{ ...row, to_value: { a: 1 } }, { ...row, event_id: 'gone' }] })[0].report, was);
+});
+test('a picked fix is judged in every later report, from the games up to that one only', () => {
+  let tried = 0;
+  for (const s of league) {
+    const records = saved(s), all = makeReports(records, records[0].date), at = all.findIndex(x => x.report.fixes.length), f = all[at]?.report.fixes[0];
+    if (!f) continue; tried++;
+    const p = pick(records, all[at].game, f.measure, [], 'coach', '2026-12-28T00:00:00Z'), fixes = [{ id: 'x', headline: p.headline, fix: p.fix }];
+    assert.equal(p.headline, f.headline); assert.ok(!p.fix.baseline.games.includes(all[at].game));
+    const follows = makeReports(records, records[0].date, { fixes }).map(x => x.report.follows);
+    follows.forEach((l, i) => { assert.equal(l.length, i < at ? 0 : 1); if (i >= at) assert.equal(l[0].picked, i === at); if (i > at) { assert.match(l[0].text, /\.$/); assert.doesNotMatch(l[0].text, /practised|fixed/); } });
+    const short = makeReports(records.slice(0, at + 3), records[0].date, { fixes }).map(x => x.report.follows);
+    assert.deepEqual(short, follows.slice(0, at + 3));
+    assert.equal(pick(records, all[0].game, f.measure, [], 'coach', ''), null);
+  }
+  assert.ok(tried);
 });

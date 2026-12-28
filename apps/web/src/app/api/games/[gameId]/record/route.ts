@@ -13,7 +13,7 @@ async function myGame({ params }: Params) {
   if (!await person()) return { stop: no(401, 'Sign in again.') };
   if (!isId(gameId)) return { stop: no(404, 'No such game.') };
   const sb = await db();
-  const { data: game, error } = await sb.from('games').select('id, team_id, opponent, played_on, at_home, points_us, points_them, teams(name, records_version)').eq('id', gameId).maybeSingle();
+  const { data: game, error } = await sb.from('games').select('id, team_id, opponent, played_on, at_home, points_us, points_them, teams(name)').eq('id', gameId).maybeSingle();
   if (error) throw new Error(error.message);
   if (!game) return { stop: no(404, 'No such game.') };
   const { data: mine } = await sb.from('team_members').select('role').eq('team_id', game.team_id).eq('user_id', (await person())!.id).maybeSingle();
@@ -23,9 +23,9 @@ async function myGame({ params }: Params) {
 
 async function save(sb: Awaited<ReturnType<typeof db>>, game: { id: string; team_id: string; played_on: string }, record: GameRecord) {
   const g = record.game;
-  const { data: version, error } = await sb.rpc('save_record', { game: game.id, source: g.id, record: record as unknown as Json, us: g.final[g.us]!, them: g.final[g.opp]! });
+  const { error } = await sb.rpc('save_record', { game: game.id, source: g.id, record: record as unknown as Json, us: g.final[g.us]!, them: g.final[g.opp]! });
   if (error) return no(error.code === '23505' ? 409 : 500, error.code === '23505' ? 'This page is already used for another of your games.' : 'That did not save. Try again.');
-  await remake(sb, game.team_id, game.played_on, version);
+  await remake(sb, game.team_id, game.played_on);
   return NextResponse.json({ ok: true });
 }
 
@@ -45,7 +45,7 @@ export async function PATCH(req: Request, at: Params) {
   const { stop, sb, game } = await myGame(at);
   if (stop) return stop;
   const { swap } = await req.json().catch(() => ({})) as { swap?: unknown };
-  if (swap !== true) { await remake(sb, game.team_id, game.played_on, game.teams.records_version); return NextResponse.json({ ok: true }); }
+  if (swap !== true) { await remake(sb, game.team_id, game.played_on); return NextResponse.json({ ok: true }); }
   const { data } = await sb.from('game_records').select('record').eq('game_id', game.id).maybeSingle();
   if (!data) return no(404, 'There is no play-by-play to change.');
   const r = data.record as unknown as GameRecord;
@@ -55,8 +55,8 @@ export async function PATCH(req: Request, at: Params) {
 export async function DELETE(_: Request, at: Params) {
   const { stop, sb, game } = await myGame(at);
   if (stop) return stop;
-  const { data: version, error } = await sb.rpc('delete_record', { game: game.id });
+  const { error } = await sb.rpc('delete_record', { game: game.id });
   if (error) return no(500, 'That did not work. Try again.');
-  await remake(sb, game.team_id, game.played_on, version);
+  await remake(sb, game.team_id, game.played_on);
   return NextResponse.json({ ok: true });
 }

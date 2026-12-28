@@ -24,7 +24,7 @@ const admin: SB = createClient(URL_, SECRET, quiet), anon: SB = createClient(URL
 const run = randomUUID().slice(0, 8);
 const people: string[] = [], teams: string[] = [];
 
-const TABLES = ['teams', 'team_members', 'invites', 'games', 'films', 'jobs', 'game_records', 'reports', 'film_clocks'];
+const TABLES = ['teams', 'team_members', 'invites', 'games', 'films', 'jobs', 'game_records', 'reports', 'film_clocks', 'corrections', 'fixes', 'practice_plays'];
 const NONE = '00000000-0000-4000-8000-000000000000';
 
 async function good<T>(q: PromiseLike<{ data: T; error: any }>): Promise<NonNullable<T>> {
@@ -89,7 +89,7 @@ test('signed out: no table can be read or changed', async () => {
   for (const t of TABLES) {
     await refused(anon.from(t).select('*'), DENIED, `read ${t}`);
     await refused(anon.from(t).insert({}), DENIED, `add ${t}`);
-    const col = ['team_members', 'game_records', 'reports', 'film_clocks'].includes(t) ? 'team_id' : 'id', v = t === 'jobs' ? jobA : A;
+    const col = ['team_members', 'game_records', 'reports', 'film_clocks', 'practice_plays'].includes(t) ? 'team_id' : 'id', v = t === 'jobs' ? jobA : A;
     await refused(anon.from(t).update(t === 'jobs' ? { kind: 'x' } : { [col]: v }).eq(col, v), DENIED, `change ${t}`);
     await refused(anon.from(t).delete().eq(col, v), DENIED, `delete ${t}`);
   }
@@ -483,7 +483,7 @@ test('web app: film routes refuse people who are signed out, strangers and viewe
 });
 test('web app: a stranger opening team and game pages sees nothing of them', { skip: !up && 'web app is not running' }, async () => {
   const cookie = await cookieFor(stranger);
-  for (const p of [`/teams/${A}`, `/teams/${A}/games/${gameA}`, `/teams/${B}/games/${gameA}`]) {
+  for (const p of [`/teams/${A}`, `/teams/${A}/practice`, `/teams/${A}/games/${gameA}`, `/teams/${B}/games/${gameA}`]) {
     const html = await (await fetch(SITE + p, { headers: { cookie } })).text();
     assert.ok(!html.includes('Sample State') && !html.includes(filmA) && !html.includes(owner.email), p);
   }
@@ -530,4 +530,37 @@ test('play-by-plays and reports: only the team reads them, only its coaches chan
   assert.equal((await seen(viewer.sb, 'reports'))[0].report.n, 2);
   await refused(viewer.sb.rpc('delete_record', { game: g }), DENIED, 'viewer deletes'); await good(coach.sb.rpc('delete_record', { game: g }));
   assert.equal((await seen(owner.sb, 'reports')).length, 0);
+});
+
+test('corrections, fixes and practice plays: only the team sees them, only its coaches change them, and only what they may change', async () => {
+  const g = await game(A), src = `s-${randomUUID()}`;
+  await good(owner.sb.rpc('save_record', { game: g, source: src, record: { x: 1 }, us: 70, them: 60 }));
+  const rows: Record<string, object> = {
+    corrections: { team_id: A, game_id: g, event_id: 'e1', field: 'made', to_value: false, words: 'You said it missed.' },
+    fixes: { team_id: A, game_id: g, season: 2026, measure: 'm', side: 'us', headline: 'H', fix: {} },
+    practice_plays: { team_id: A, game_id: g, event_id: 'e1' },
+  };
+  for (const [t, r] of Object.entries(rows)) {
+    for (const sb of [stranger.sb, viewer.sb]) await refused(sb.from(t).insert(r), DENIED, `add ${t}`);
+    // Their own team's name on this team's game.
+    await refused(stranger.sb.from(t).insert({ ...r, team_id: B }), ['23503', '42501'], `${t} on someone else's game`);
+    await good(coach.sb.from(t).insert(r).select());
+    assert.equal((await good(viewer.sb.from(t).select('*').eq('game_id', g)) as any[]).length, 1);
+    assert.equal((await good(stranger.sb.from(t).select('*').eq('game_id', g)) as any[]).length, 0);
+    for (const sb of [stranger.sb, viewer.sb]) assert.equal(((await sb.from(t).delete().eq('game_id', g).select()).data ?? []).length, 0);
+  }
+  await refused(coach.sb.from('corrections').insert({ ...rows.corrections, event_id: 'e2', accepted: true }), DENIED, 'add one already accepted');
+  await refused(coach.sb.from('corrections').insert({ ...rows.corrections, event_id: 'e2', said_by: owner.id }), DENIED, 'say it as someone else');
+  await refused(coach.sb.from('corrections').update({ to_value: true }).eq('game_id', g), DENIED, 'change what was said');
+  await refused(coach.sb.from('fixes').update({ fix: { easier: true } }).eq('game_id', g), DENIED, 'change what a fix is judged against');
+  for (const sb of [stranger.sb, viewer.sb]) {
+    assert.equal(((await sb.from('corrections').update({ accepted: true }).eq('game_id', g).select()).data ?? []).length, 0);
+    assert.equal(((await sb.from('fixes').update({ note: 'x' }).eq('game_id', g).select()).data ?? []).length, 0);
+  }
+  // Accepting makes older reports too old to be saved over newer ones; saying alone does not.
+  const version = async () => (await row('teams', A)).records_version as number, v0 = await version();
+  await good(coach.sb.from('fixes').update({ note: 'x' }).eq('game_id', g).select()); assert.equal(await version(), v0);
+  await good(coach.sb.from('corrections').update({ accepted: true }).eq('game_id', g).select()); assert.ok(await version() > v0);
+  await good(owner.sb.rpc('delete_record', { game: g }));
+  for (const t of Object.keys(rows)) assert.equal((await good(admin.from(t).select('*').eq('game_id', g)) as any[]).length, 0, `${t} go with the play-by-play`);
 });

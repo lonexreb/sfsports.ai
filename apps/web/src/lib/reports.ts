@@ -1,5 +1,6 @@
 import 'server-only';
-import { makeReports, seasonOf } from '../../../../report/make.mjs';
+import { correction } from '../../../../report/edits.mjs';
+import { joinSeason, makeReports, pick, seasonOf } from '../../../../report/make.mjs';
 import { readSidearm } from '../../../../readers/sidearm.mjs';
 import type { db } from './db';
 import type { Json } from './db-types';
@@ -30,13 +31,40 @@ export function readPage(html: string, known: Known): { record: GameRecord } | {
   return { record: { game: r.game!, teams: r.teams } };
 }
 
+// One season of saved games, with everything coaches have said about them.
+async function season(sb: Sb, teamId: string, date: string) {
+  const y = seasonOf(date);
+  const [records, corrections, fixes] = await Promise.all([
+    sb.from('game_records').select('game_id, record, games!inner(played_on)').eq('team_id', teamId).gte('games.played_on', `${y}-07-01`).lt('games.played_on', `${y + 1}-07-01`),
+    sb.from('corrections').select('game_id, event_id, field, to_value').eq('team_id', teamId).eq('accepted', true),
+    sb.from('fixes').select('id, headline, fix').eq('team_id', teamId).eq('season', y).order('created_at'),
+  ]);
+  const broken = records.error ?? corrections.error ?? fixes.error;
+  if (broken) throw new Error(broken.message);
+  return { records: records.data!.map(r => ({ id: r.game_id, date: r.games.played_on, record: r.record })), corrections: corrections.data!, fixes: fixes.data! };
+}
+
 // Makes the reports again from this date on, because each game changes what is usual in the games after it.
-export async function remake(sb: Sb, teamId: string, from: string, version: number) {
-  const y = seasonOf(from);
-  const { data, error } = await sb.from('game_records').select('game_id, record, games!inner(played_on)').eq('team_id', teamId).gte('games.played_on', `${y}-07-01`).lt('games.played_on', `${y + 1}-07-01`);
+export async function remake(sb: Sb, teamId: string, from: string) {
+  // Read before the rest. If something changes in between, that change makes newer reports, and these cannot replace them.
+  const { data: team, error } = await sb.from('teams').select('records_version').eq('id', teamId).single();
   if (error) throw new Error(error.message);
-  const made = makeReports(data.map(r => ({ id: r.game_id, date: r.games.played_on, record: r.record })), from);
+  const { records, corrections, fixes } = await season(sb, teamId, from), made = makeReports(records, from, { corrections, fixes });
   if (!made.length) return;
-  const saved = await sb.rpc('save_reports', { team: teamId, version, made: made as unknown as Json });
+  const saved = await sb.rpc('save_reports', { team: teamId, version: team.records_version, made: made as unknown as Json });
   if (saved.error) throw new Error(saved.error.message);
+}
+
+export async function pickIn(sb: Sb, teamId: string, game: { id: string; played_on: string }, measure: string, who: string) {
+  const { records, corrections } = await season(sb, teamId, game.played_on);
+  return pick(records, game.id, measure, corrections, who, new Date().toISOString());
+}
+
+// Checks what a coach said is wrong against the official record. Null when it does not fit the play.
+export async function readCorrection(sb: Sb, game: { id: string; played_on: string }, eventId: string, choice: string, player: string | null) {
+  const { data, error } = await sb.from('game_records').select('record').eq('game_id', game.id).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+  const s = joinSeason([{ id: game.id, date: game.played_on, record: data.record }]);
+  return correction(s, s.games[0]!, eventId, choice, player);
 }
