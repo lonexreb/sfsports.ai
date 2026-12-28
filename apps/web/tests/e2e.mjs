@@ -20,6 +20,7 @@ const browser = await chromium.launch();
 const open = async () => { const c = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 }); c.setDefaultTimeout(15_000); const p = await c.newPage(); p.errors = []; p.on('pageerror', e => p.errors.push(e.message)); return p; };
 const shot = (p, n) => SHOTS && p.screenshot({ path: `${SHOTS}/${n}.png`, fullPage: true });
 
+const choose = async (p, label, f) => { await p.locator(`input[aria-label="${label}"]:enabled`).waitFor({ state: 'attached' }); await p.getByLabel(label).setInputFiles(f); };
 async function codeFor(email) {
   for (let i = 0; i < 40; i++) {
     const { messages } = await (await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}`)).json();
@@ -58,15 +59,15 @@ try {
     if (++puts > 4) return new Promise(() => {}); // the connection hangs
     sent.push(n); return r.continue();
   });
-  await coach.getByLabel('Choose film').setInputFiles(file);
+  await choose(coach, 'Choose film', file);
   await coach.waitForFunction(() => (document.querySelector('progress')?.value ?? 0) > .5);
   await shot(coach, 'game-sending');
   await coach.getByRole('button', { name: 'Pause' }).click();
   await coach.getByText('is not finished uploading').waitFor(); ok('a failed part is sent again; pause works');
   await coach.unroute(`${STORE}/**`); await coach.reload();
-  await coach.getByLabel('Carry on').setInputFiles(other); await coach.getByText('That is a different file').waitFor(); ok('wrong file refused on resume');
+  await choose(coach, 'Carry on', other); await coach.getByText('That is a different file').waitFor(); ok('wrong file refused on resume');
   const again = []; coach.on('request', q => { if (q.method() === 'PUT') again.push(Number(new URL(q.url()).searchParams.get('partNumber'))); });
-  await coach.getByLabel('Carry on').setInputFiles(file);
+  await choose(coach, 'Carry on', file);
   await coach.locator('video').waitFor(); const parts = Math.ceil((100 * MB + 12345) / (16 * MB));
   assert.equal(again.length, parts - 4, `sent ${again} after ${sent}`); assert.ok(!again.some(n => sent.includes(n))); ok(`resume sent only the ${again.length} missing parts of ${parts}`);
   const play = SITE + await coach.locator('video').getAttribute('src');
