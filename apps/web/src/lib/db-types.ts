@@ -128,6 +128,9 @@ isOneToOne: false
             "accept_invite":
 { Args: { "token": string }; Returns: string
                            },
+"cancel_invites":
+{ Args: { "team": string }; Returns: undefined
+                           },
 "claim_job":
 { Args: { "kinds": (string)[],"lease_seconds"?: number,"max_attempts"?: number }; Returns: {
               "film_id": string,"id": number,"kind": string,"lease": string
@@ -148,8 +151,16 @@ isOneToOne: false
 "finish_job":
 { Args: { "error"?: string,"held": string,"job": number }; Returns: boolean
                            },
+"remove_member":
+{ Args: { "member": string,"team": string }; Returns: undefined
+                           },
 "start_film":
 { Args: { "film": string,"upload": string }; Returns: undefined
+                           },
+"team_people":
+{ Args: { "team": string }; Returns: {
+              "email": string,"role": Database["public"]['Enums']["team_role"],"user_id": string
+            }[]
                            }
           }
           Enums: {

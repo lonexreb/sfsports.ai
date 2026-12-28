@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { db, person } from '@/lib/db';
 import { no } from '@/lib/films';
 import { isId, MAX_FILM } from '@/lib/rules';
-import { openUpload } from '@/lib/store';
+import { dropUpload, openUpload } from '@/lib/store';
 
 // Start an upload: write down the film, then open a place for its parts.
 export async function POST(req: Request) {
@@ -23,7 +23,7 @@ export async function POST(req: Request) {
   try {
     const upload = await openUpload(film.storage_key, mime);
     const { error: e } = await sb.rpc('start_film', { film: film.id, upload });
-    if (e) throw new Error(e.message);
+    if (e) { await dropUpload(film.storage_key, upload).catch(() => {}); throw new Error(e.message); }
   } catch (e) {
     await sb.rpc('delete_film', { film: film.id }); // leave nothing half started
     throw e;

@@ -30,3 +30,26 @@ pip install -r film/requirements.txt && npm run test:film
 3. Film, saved stats pages and real team data never go in this repository.
 
 No licence is granted yet. All rights reserved.
+
+## The web app
+
+`apps/web` is Next.js and TypeScript. Coaches sign in with an emailed code, make a team, add games, invite people and send film.
+
+- **Privacy** is enforced in the database (`supabase/migrations`), not only in the pages. `apps/web/tests/privacy.test.ts` tries to break it as real signed-in users.
+- **Film** goes from the browser straight to storage in 16 MB parts. A dropped upload sends only the missing parts.
+- **Slow work** waits in the `jobs` table for a background worker. The worker is not built yet.
+
+Run it on your own computer (needs Docker and Node 22):
+
+```
+npm ci
+pip install "moto[server]==5.2.7"   # stands in for film storage
+npm run db:start
+npm run dev:env -w apps/web
+npm run dev:storage -w apps/web     # in its own window
+npm run build -w apps/web && npm start -w apps/web
+```
+
+Open http://127.0.0.1:3000. Sign-in codes arrive at http://127.0.0.1:54324. Tests: `npm test -w apps/web` and `npm run test:e2e -w apps/web`.
+
+Before going live: turn on email confirmation in the hosted project as in `supabase/config.jsonc`, use the code email template, and allow the site's address in the storage bucket's CORS rules.

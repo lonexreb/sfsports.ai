@@ -5,7 +5,7 @@ import { Top } from '@/components/top';
 import { db, mustSignIn } from '@/lib/db';
 import { isId } from '@/lib/rules';
 import { day, filmWord } from '@/lib/words';
-import { addGame } from '../actions';
+import { addGame, cancelInvites, removeMember } from '../actions';
 import { InviteForm } from './invite';
 
 const SHOWN = 50;
@@ -24,6 +24,7 @@ export default async function Team({ params, searchParams }: { params: Promise<{
   if (broken) throw new Error(broken.message);
   if (!team.data) notFound();
   const role = people.data!.find(p => p.user_id === me.id)?.role, list = games.data!.slice(0, SHOWN), more = games.data!.length > SHOWN;
+  const named = role === 'owner' ? (await sb.rpc('team_people', { team: teamId })).data ?? [] : [];
   const add = <Form action={addGame.bind(null, teamId)} button="Add game" busy="Adding">
     <label>Opponent<input name="opponent" maxLength={80} required /></label>
     <div className="pair"><label>Date<input name="date" type="date" required /></label><label>Where<select name="where"><option value="home">Home</option><option value="away">Away</option></select></label></div>
@@ -41,7 +42,10 @@ export default async function Team({ params, searchParams }: { params: Promise<{
     </section>
     <section><h2>People</h2>
       <p>{people.data!.length === 1 ? 'Only you can see this team.' : `${people.data!.length} people can see this team.`}</p>
-      {role === 'owner' && <InviteForm teamId={teamId} />}
+      {named.length > 1 && <ul className="list">{named.map(p => <li key={p.user_id} className="row"><span><b>{p.email}</b><small>{{ owner: 'Owner', coach: 'Adds games and film', viewer: 'Only watches' }[p.role]}</small></span>
+        {p.role !== 'owner' && <Form action={removeMember.bind(null, teamId, p.user_id)} button="Remove" busy="Removing" quiet />}</li>)}</ul>}
+      {role === 'owner' ? <><InviteForm teamId={teamId} /><Form action={cancelInvites.bind(null, teamId)} button="Cancel all open invite links" busy="Cancelling" quiet /></>
+        : <details><summary>Leave this team</summary><Form action={removeMember.bind(null, teamId, me.id)} button="Leave" busy="Leaving" /></details>}
     </section>
   </main></>;
 }

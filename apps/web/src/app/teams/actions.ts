@@ -49,3 +49,18 @@ export async function join(token: string, _: Answer): Promise<Answer> {
   revalidatePath('/teams');
   redirect(`/teams/${data}`);
 }
+
+export async function cancelInvites(teamId: string, _: Answer): Promise<Answer> {
+  await mustSignIn(`/teams/${teamId}`);
+  const { error } = await (await db()).rpc('cancel_invites', { team: teamId });
+  return { ...(error ? { error: TRY } : { done: 'Open invite links no longer work.' }) };
+}
+
+export async function removeMember(teamId: string, member: string, _: Answer): Promise<Answer> {
+  const me = await mustSignIn(`/teams/${teamId}`);
+  const { error } = await (await db()).rpc('remove_member', { team: teamId, member });
+  if (error) return { error: error.code === 'P0001' ? error.message : TRY };
+  if (member === me.id) redirect('/teams');
+  revalidatePath(`/teams/${teamId}`);
+  return null;
+}

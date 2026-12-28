@@ -90,6 +90,10 @@ try {
   assert.equal((await viewer.request.get(play, { maxRedirects: 0 })).status(), 302); assert.equal((await viewer.request.delete(api)).status(), 403); ok('invited viewer can watch, not change');
   await stranger.goto(SITE + link); await stranger.getByRole('button', { name: 'Join' }).click(); await stranger.getByText('does not work any more').waitFor(); ok('a used invite is refused');
 
+  await coach.goto(teamUrl); await shot(coach, 'team-people');
+  await coach.getByRole('listitem').filter({ hasText: `viewer${run}@` }).getByRole('button', { name: 'Remove' }).click(); await coach.getByText('Only you can see this team').waitFor();
+  assert.equal((await viewer.request.get(play)).status(), 404); ok('a removed person loses the film at once');
+
   await coach.goto(gameUrl); await coach.getByText('Remove this film').click(); await coach.getByRole('button', { name: 'Remove it for the whole team' }).click();
   await coach.getByLabel('Choose film').waitFor(); assert.equal((await coach.request.get(play)).status(), 404); ok('film removed');
   await coach.getByRole('button', { name: 'Sign out' }).click(); await coach.getByRole('link', { name: 'Sign in' }).waitFor(); await coach.goto(teamUrl); assert.match(coach.url(), /sign-in/); ok('sign out works');

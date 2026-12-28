@@ -68,7 +68,7 @@ create table public.films (
 );
 create index on public.films (game_id);
 create index on public.films (team_id, created_at desc);
-create unique index one_live_film_per_game on public.films (game_id) where status <> 'failed';
+create unique index one_live_film_per_game on public.films (team_id, game_id) where status <> 'failed';
 
 -- Work that runs once in the background. A job that stops half way is handed out again when its lease ends.
 create table public.jobs (
@@ -170,6 +170,32 @@ begin
   return inv.team_id;
 end $$;
 
+-- Names are not kept, so the owner sees who is on the team by email. Nobody else sees addresses.
+create function public.team_people(team uuid) returns table (user_id uuid, email text, role public.team_role)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if private.my_role(team) is distinct from 'owner' then raise exception 'Only the team owner can see this' using errcode = '42501'; end if;
+  return query select m.user_id, u.email::text, m.role from public.team_members m join auth.users u on u.id = m.user_id
+    where m.team_id = team order by m.joined_at, m.user_id;
+end $$;
+
+create function public.cancel_invites(team uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if private.my_role(team) is distinct from 'owner' then raise exception 'Only the team owner can do this' using errcode = '42501'; end if;
+  delete from public.invites where team_id = team and used_at is null;
+end $$;
+
+-- The owner can remove anyone else. Others can leave. Open invites end too, because the person may have kept one.
+create function public.remove_member(team uuid, member uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if private.my_role(team) is distinct from 'owner' and member is distinct from auth.uid() then raise exception 'Only the team owner can remove people' using errcode = '42501'; end if;
+  delete from public.team_members where team_id = team and user_id = member and role <> 'owner';
+  if not found then raise exception 'That person cannot be removed' using errcode = 'P0001'; end if;
+  delete from public.invites where team_id = team and used_at is null;
+end $$;
+
 create function public.start_film(film uuid, upload text) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -179,12 +205,13 @@ begin
 end $$;
 
 -- The whole file has arrived. The same call twice makes one job.
+-- The website checks storage first. The worker checks again, because a coach could call this without the website.
 create function public.finish_film(film uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   if not exists (select 1 from public.films where id = film and private.my_role(team_id) in ('owner', 'coach')) then
     raise exception 'No such upload' using errcode = '42501'; end if;
-  update public.films set status = 'uploaded' where id = film and status = 'uploading';
+  update public.films set status = 'uploaded' where id = film and status = 'uploading' and upload_id is not null;
   if found then insert into public.jobs (kind, film_id) values ('read_film', film) on conflict do nothing; end if;
 end $$;
 
@@ -204,7 +231,7 @@ begin
   -- A job that ran out of tries is closed with a reason, so nothing waits for ever.
   with dead as (
     update public.jobs j set failed_at = now(), problem = coalesce(j.problem, 'Stopped without an answer')
-    where j.done_at is null and j.failed_at is null and j.attempts >= max_attempts and coalesce(j.leased_until, '-infinity') < now()
+    where j.done_at is null and j.failed_at is null and j.attempts >= max_attempts and j.kind = any (kinds) and coalesce(j.leased_until, '-infinity') < now()
     returning j.film_id, j.problem)
   update public.films f set status = 'failed', problem = dead.problem from dead where f.id = dead.film_id;
   return query
@@ -235,6 +262,13 @@ begin
   return true;
 end $$;
 
-revoke all on function public.create_team, public.create_invite, public.accept_invite, public.start_film, public.finish_film, public.delete_film, public.claim_job, public.finish_job from public, anon, authenticated;
-grant execute on function public.create_team, public.create_invite, public.accept_invite, public.start_film, public.finish_film, public.delete_film to authenticated;
+revoke all on function public.create_team, public.create_invite, public.accept_invite, public.team_people, public.cancel_invites, public.remove_member, public.start_film, public.finish_film, public.delete_film, public.claim_job, public.finish_job from public, anon, authenticated;
+grant execute on function public.create_team, public.create_invite, public.accept_invite, public.team_people, public.cancel_invites, public.remove_member, public.start_film, public.finish_film, public.delete_film to authenticated;
 grant execute on function public.claim_job, public.finish_job to service_role;
+
+-- ---------- no passwords ----------
+-- People sign in with a code sent to their email. Without this, someone could sign up with another person's
+-- address and a password of their own, and still have a way in after the real person arrives.
+create function private.no_password() returns trigger language plpgsql set search_path = '' as $$
+begin new.encrypted_password := ''; return new; end $$;
+create trigger no_password before insert or update of encrypted_password on auth.users for each row execute function private.no_password();
