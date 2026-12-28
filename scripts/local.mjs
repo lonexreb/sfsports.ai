@@ -25,7 +25,7 @@ async function stop(code = 0) {
   spawnSync('npx', ['supabase', 'stop'], { cwd: root, stdio: 'ignore' });
   process.exit(code);
 }
-process.on('SIGINT', () => stop()); process.on('SIGTERM', () => stop());
+process.on('SIGINT', () => stop()); process.on('SIGTERM', () => stop()); process.on('SIGHUP', () => stop());
 
 try {
   say('1 of 5  Fetching the packages');

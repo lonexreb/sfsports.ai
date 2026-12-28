@@ -3,7 +3,8 @@ import { AwsClient } from 'aws4fetch';
 import { env } from './env';
 
 // Film goes straight from the browser to storage and back. It never passes through our own servers.
-const client = () => new AwsClient({ accessKeyId: env('FILM_KEY_ID'), secretAccessKey: env('FILM_SECRET'), region: env('FILM_REGION'), service: 's3' });
+// Joining a long film is asked for once: asking again while it is being joined only makes it slower.
+const client = (method = 'GET') => new AwsClient({ retries: method === 'POST' ? 0 : 5, accessKeyId: env('FILM_KEY_ID'), secretAccessKey: env('FILM_SECRET'), region: env('FILM_REGION'), service: 's3' });
 const address = (key: string, query: Record<string, string> = {}) => {
   const url = new URL(`${env('FILM_ENDPOINT')}/${env('FILM_BUCKET')}/${key}`);
   for (const [k, v] of Object.entries(query)) url.searchParams.set(k, v);
@@ -14,7 +15,7 @@ export class GoneError extends Error {}
 export class SlowError extends Error {}
 
 async function call(method: string, url: URL, init: RequestInit = {}) {
-  const res = await client().fetch(url, { ...init, method });
+  const res = await client(method).fetch(url, { ...init, method });
   const body = await res.text();
   // Storage can answer 200 and still report an error in the body when it joins the parts.
   if (res.ok && !body.includes('<Error>')) return body;
