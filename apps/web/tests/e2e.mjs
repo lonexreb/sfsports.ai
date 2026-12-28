@@ -6,12 +6,10 @@ import { randomBytes } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { chromium } from 'playwright';
+import { browser, choose, ok, open, run, shot, signIn, SITE } from './browser.mjs';
 import { page as madeUpPage } from '../../../readers/own-tests/made-up-page.mjs';
 
-const SITE = process.env.SITE ?? 'http://127.0.0.1:3000', MAIL = 'http://127.0.0.1:54324', STORE = 'http://127.0.0.1:54321/storage/v1/s3', SHOTS = process.env.SHOTS;
-const run = Date.now(), MB = 1024 * 1024;
-const ok = m => console.log('ok  ', m);
+const STORE = 'http://127.0.0.1:54321/storage/v1/s3', MB = 1024 * 1024;
 
 const dir = await mkdtemp(path.join(tmpdir(), 'film-')), file = path.join(dir, 'game.mp4'), other = path.join(dir, 'other.mp4');
 // A real two-minute video, made up to size with a block that players skip.
@@ -19,27 +17,6 @@ execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc=s=320x180:r
 { const { readFile } = await import('node:fs/promises'), video = await readFile(file), rest = 100 * MB + 12345 - video.length, head = Buffer.alloc(8);
   head.writeUInt32BE(rest); head.write('free', 4); await writeFile(file, Buffer.concat([video, head, randomBytes(rest - 8)])); }
 await writeFile(other, randomBytes(1000));
-const browser = await chromium.launch();
-const open = async () => { const c = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 }); c.setDefaultTimeout(15_000); const p = await c.newPage(); p.errors = []; p.on('pageerror', e => p.errors.push(e.message)); return p; };
-const shot = (p, n) => SHOTS && p.screenshot({ path: `${SHOTS}/${n}.png`, fullPage: true });
-
-const choose = async (p, label, f) => { await p.locator(`input[aria-label="${label}"]:enabled`).waitFor({ state: 'attached' }); await p.getByLabel(label).setInputFiles(f); };
-async function codeFor(email) {
-  for (let i = 0; i < 40; i++) {
-    const { messages } = await (await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}`)).json();
-    if (messages?.[0]) { const m = await (await fetch(`${MAIL}/api/v1/message/${messages[0].ID}`)).json(); return m.Text.match(/\b\d{6}\b/)[0]; }
-    await new Promise(r => setTimeout(r, 250));
-  }
-  throw new Error('No code arrived');
-}
-async function signIn(p, email, from = '/sign-in') {
-  await p.goto(SITE + from);
-  await p.getByLabel('Email').fill(email); await p.getByRole('button', { name: 'Send me a code' }).click();
-  await p.getByLabel('Code').fill('000000'); await p.getByRole('button', { name: 'Sign in' }).click();
-  await p.getByText('That code is wrong').waitFor();
-  await p.getByLabel('Code').fill(await codeFor(email)); await p.getByRole('button', { name: 'Sign in' }).click();
-}
-
 try {
   const coach = await open();
   await coach.goto(SITE + '/teams'); assert.match(coach.url(), /sign-in\?next=%2Fteams/); ok('signed out goes to sign in');

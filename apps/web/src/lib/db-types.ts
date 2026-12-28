@@ -5,7 +5,27 @@ export type Database = {
   
   "public": {
           Tables: {
-            "film_clocks": {
+            "corrections": {
+                  Row: {
+                    "accepted": boolean,"created_at": string,"event_id": string,"field": string,"game_id": string,"id": string,"said_by": string | null,"team_id": string,"to_value": NonNullable<Json>,"words": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accepted"?: boolean,"created_at"?: string,"event_id": string,"field": string,"game_id": string,"id"?: string,"said_by"?: string | null,"team_id": string,"to_value": NonNullable<Json>,"words": string
+                  }
+                  Update: {
+                    "accepted"?: boolean,"created_at"?: string,"event_id"?: string,"field"?: string,"game_id"?: string,"id"?: string,"said_by"?: string | null,"team_id"?: string,"to_value"?: NonNullable<Json>,"words"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "corrections_game_id_team_id_fkey"
+      columns: ["game_id","team_id"]
+isOneToOne: false
+      referencedRelation: "game_records"
+      referencedColumns: ["game_id","team_id"]
+    }
+                  ]
+                },"film_clocks": {
                   Row: {
                     "film_id": string,"made_at": string,"team_id": string,"track": NonNullable<Json>
                   }
@@ -51,6 +71,26 @@ isOneToOne: false
       referencedColumns: ["id","team_id"]
     }
                   ]
+                },"fixes": {
+                  Row: {
+                    "created_at": string,"fix": NonNullable<Json>,"game_id": string,"headline": string,"id": string,"measure": string,"note": string,"picked_by": string | null,"practised": string,"season": number,"side": string,"team_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"fix": NonNullable<Json>,"game_id": string,"headline": string,"id"?: string,"measure": string,"note"?: string,"picked_by"?: string | null,"practised"?: string,"season": number,"side": string,"team_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"fix"?: NonNullable<Json>,"game_id"?: string,"headline"?: string,"id"?: string,"measure"?: string,"note"?: string,"picked_by"?: string | null,"practised"?: string,"season"?: number,"side"?: string,"team_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fixes_game_id_team_id_fkey"
+      columns: ["game_id","team_id"]
+isOneToOne: false
+      referencedRelation: "game_records"
+      referencedColumns: ["game_id","team_id"]
+    }
+                  ]
                 },"game_records": {
                   Row: {
                     "added_by": string | null,"created_at": string,"game_id": string,"record": NonNullable<Json>,"source_key": string,"team_id": string
@@ -66,7 +106,7 @@ isOneToOne: false
                     {
       foreignKeyName: "game_records_game_id_team_id_fkey"
       columns: ["game_id","team_id"]
-isOneToOne: false
+isOneToOne: true
       referencedRelation: "games"
       referencedColumns: ["id","team_id"]
     }
@@ -129,6 +169,26 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "films"
       referencedColumns: ["id"]
+    }
+                  ]
+                },"practice_plays": {
+                  Row: {
+                    "created_at": string,"event_id": string,"game_id": string,"team_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"event_id": string,"game_id": string,"team_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"event_id"?: string,"game_id"?: string,"team_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "practice_plays_game_id_team_id_fkey"
+      columns: ["game_id","team_id"]
+isOneToOne: false
+      referencedRelation: "game_records"
+      referencedColumns: ["game_id","team_id"]
     }
                   ]
                 },"reports": {
