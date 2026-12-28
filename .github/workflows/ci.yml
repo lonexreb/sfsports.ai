@@ -70,7 +70,9 @@ jobs:
           cat local.log; grep -q '^Ready' local.log
           curl -sf http://127.0.0.1:3001/sign-in > /dev/null
           test "$(docker ps -q --filter name=sfsports-read | wc -l)" = 2
-          pkill -INT -f scripts/local.mjs; for i in $(seq 60); do test -z "$(docker ps -q)" && exit 0; sleep 1; done; docker ps; exit 1
+          pkill -INT -f scripts/local.mjs # stopped means the command itself has ended, not only its containers
+          for i in $(seq 90); do kill -0 $pid 2> /dev/null || break; sleep 1; done
+          docker ps; ! kill -0 $pid 2> /dev/null; test -z "$(docker ps -q)"
       - name: a copy of the data can be saved and brought back
         run: |
           npm run backup /tmp/copy; docker volume rm supabase_db_sfsports.ai supabase_storage_sfsports.ai
