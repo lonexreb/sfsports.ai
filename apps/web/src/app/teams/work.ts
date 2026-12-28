@@ -5,6 +5,7 @@ import type { Json } from '@/lib/db-types';
 import { pickIn, readCorrection, remake } from '@/lib/reports';
 import { isId } from '@/lib/rules';
 import type { Tag } from '@/lib/tags';
+import { allPlays } from '../../../../../report/make.mjs';
 
 // What coaches do with a report. Each answers with a reason in plain words, or null when it worked.
 type Said = Promise<string | null>;
@@ -83,6 +84,33 @@ export async function showTeam(gameId: string, eventId: string, on: boolean): Sa
   const { error } = on ? await sb.from('practice_plays').insert({ team_id: game.team_id, game_id: game.id, event_id: eventId })
     : await sb.from('practice_plays').delete().eq('game_id', game.id).eq('event_id', eventId);
   return error && error.code !== '23505' ? why(error) : done();
+}
+
+// Reads the clock again inside a box drawn round it: left, top, right and bottom as shares of the picture.
+export async function readClockIn(gameId: string, filmId: string, box: number[]): Said {
+  const { sb, refused } = await open(gameId);
+  if (refused) return refused;
+  if (!isId(filmId) || !Array.isArray(box) || box.length !== 4 || !box.every(Number.isFinite)) return TRY;
+  const { error } = await sb.rpc('read_clock_in', { film: filmId, box });
+  return error ? why(error) : done();
+}
+// "It happens now", for one official play. Saying it again moves the play.
+export async function placePlay(gameId: string, filmId: string, eventId: string, at: number): Said {
+  const { sb, game, refused } = await open(gameId);
+  if (refused || !game) return refused;
+  if (!isId(filmId) || typeof eventId !== 'string' || !Number.isFinite(at)) return TRY;
+  const { data } = await sb.from('game_records').select('record').eq('game_id', game.id).maybeSingle();
+  const play = data && allPlays({ id: game.id, date: game.played_on, record: data.record }).plays.find((p: { id: string }) => p.id === eventId);
+  if (!play) return GONE;
+  const { error } = await sb.from('film_moments').upsert({ film_id: filmId, event_id: eventId, team_id: game.team_id, at, period: play.period, clock: play.clock });
+  return error ? why(error) : done();
+}
+export async function unplacePlay(gameId: string, filmId: string, eventId: string): Said {
+  const { sb, refused } = await open(gameId);
+  if (refused) return refused;
+  if (!isId(filmId) || typeof eventId !== 'string') return GONE;
+  const { error } = await sb.from('film_moments').delete().eq('film_id', filmId).eq('event_id', eventId);
+  return error ? why(error) : done();
 }
 
 export async function addTag(gameId: string, t: Tag): Said {

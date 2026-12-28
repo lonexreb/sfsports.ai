@@ -1,6 +1,7 @@
 import 'server-only';
 import type { db } from './db';
-import type { Follow, Report, Track } from './report-types';
+import { ON_FILM } from './on-film';
+import type { Follow, Report } from './report-types';
 
 type Sb = Awaited<ReturnType<typeof db>>;
 export type Step = { game: string; opponent: string; date: string; follow: Follow };
@@ -22,8 +23,8 @@ export async function workingOn(sb: Sb, teamId: string) {
 // Whole reports with their film, for the plays on a practice sheet.
 export async function reportsFor(sb: Sb, teamId: string, games: string[]) {
   if (!games.length) return [];
-  const { data, error } = await sb.from('game_records').select('game_id, reports!inner(report), games!inner(opponent, played_on, films(id, status, film_clocks(track))), corrections(id, event_id, words, accepted), practice_plays(event_id)').eq('team_id', teamId).in('game_id', games);
+  const { data, error } = await sb.from('game_records').select(`game_id, reports!inner(report), games!inner(opponent, played_on, films(id, status, ${ON_FILM})), corrections(id, event_id, words, accepted), practice_plays(event_id)`).eq('team_id', teamId).in('game_id', games);
   if (error) throw new Error(error.message);
   return data.map(r => { const film = r.games.films.find(f => f.status !== 'failed') ?? null;
-    return { id: r.game_id, opponent: r.games.opponent, date: r.games.played_on, report: r.reports.report as unknown as Report, film, track: (film?.film_clocks?.track ?? null) as Track | null, wrong: r.corrections, starred: r.practice_plays.map(p => p.event_id) }; });
+    return { id: r.game_id, opponent: r.games.opponent, date: r.games.played_on, report: r.reports.report as unknown as Report, film, wrong: r.corrections, starred: r.practice_plays.map(p => p.event_id) }; });
 }

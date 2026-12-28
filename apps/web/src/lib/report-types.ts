@@ -16,4 +16,5 @@ export type Report = {
   earlier: { id: string; name: string; date: string }[]; plays: Record<string, Play>;
 };
 export type Clip = { start: number; end: number; sure: boolean };
+export type Moment = { event_id: string; at: number; period: number; clock: number };
 export type Track = [first: number, last: number, period: number, clock: number][];

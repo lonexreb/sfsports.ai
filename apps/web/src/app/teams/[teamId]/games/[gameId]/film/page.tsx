@@ -2,8 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Top } from '@/components/top';
 import { db, mustSignIn } from '@/lib/db';
-import { onFilm } from '@/lib/on-film';
-import type { Track } from '@/lib/report-types';
+import { ON_FILM, onFilm } from '@/lib/on-film';
 import { isId } from '@/lib/rules';
 import type { RoomPlay, Tag } from '@/lib/tags';
 import { day } from '@/lib/words';
@@ -29,7 +28,7 @@ export default async function FilmRoomPage({ params }: { params: Promise<{ teamI
   if (!isId(teamId) || !isId(gameId)) notFound();
   const sb = await db();
   const [game, record, corrections, tags, mine] = await Promise.all([
-    sb.from('games').select('opponent, played_on, at_home, teams(name), films(id, status, bytes, film_clocks(track))').eq('id', gameId).eq('team_id', teamId).maybeSingle(),
+    sb.from('games').select(`opponent, played_on, at_home, teams(name), films(id, status, bytes, clock_box, ${ON_FILM})`).eq('id', gameId).eq('team_id', teamId).maybeSingle(),
     sb.from('game_records').select('record').eq('game_id', gameId).maybeSingle(),
     sb.from('corrections').select('game_id, event_id, field, to_value').eq('game_id', gameId).eq('accepted', true),
     allTags(sb, gameId),
@@ -40,10 +39,10 @@ export default async function FilmRoomPage({ params }: { params: Promise<{ teamI
   if (!game.data) notFound();
   const g = game.data, film = g.films.find(f => f.status === 'ready');
   const all = record.data && allPlays({ id: gameId, date: g.played_on, record: record.data.record }, corrections.data!) as Room;
-  const linked = all && film && onFilm({ periods: all.periods, plays: Object.fromEntries(all.plays.map(p => [p.id, p])) }, film, (film.film_clocks?.track ?? null) as Track | null);
+  const linked = all && film && onFilm({ periods: all.periods, plays: Object.fromEntries(all.plays.map(p => [p.id, p])) }, film);
   return <><Top signedIn /><main className="page wide">
     <div className="head"><p><Link href={`/teams/${teamId}/games/${gameId}`}>Back to the game</Link></p><h1>{g.at_home ? '' : 'at '}{g.opponent}</h1><p className="muted">Film room. {day(g.played_on)}</p></div>
-    {film ? <FilmRoom src={`/api/films/${film.id}/play`} plays={all?.plays ?? []} clips={linked?.clips ?? {}} note={linked?.note ?? null} teams={all && { us: all.us, them: all.them }}
+    {film ? <FilmRoom src={`/api/films/${film.id}/play`} plays={all?.plays ?? []} clips={linked?.clips ?? {}} note={linked?.note ?? null} byHand={linked?.byHand ?? false} reading={!film.film_clocks} drawn={!!film.clock_box} filmId={film.id} mine={film.film_moments.map(m => m.event_id)} teams={all && { us: all.us, them: all.them }}
       names={{ us: all?.us.name ?? g.teams.name, them: all?.them.name ?? g.opponent }} gameId={gameId} saved={tags} filmBytes={film.bytes} canEdit={!!mine.data && mine.data.role !== 'viewer'} />
       : <section><p>There is no film to watch yet. <Link href={`/teams/${teamId}/games/${gameId}`}>Add it on the game&rsquo;s page</Link>. If you just sent it, give us a minute to check it.</p></section>}
   </main></>;

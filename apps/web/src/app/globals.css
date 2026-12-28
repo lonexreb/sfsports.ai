@@ -142,6 +142,11 @@ textarea { padding-block: 10px; line-height: 1.4; resize: vertical; }
   .picks li { scroll-margin-top: calc(56.25vw + 12px); }
   .keys { display: none; }
 }
+/* Drawing a box round the clock: the film stands still, and the box lies on the picture. */
+.room .screen.drawing { display: grid; gap: 14px; position: relative; }
+.room .drawing video { position: static; }
+.draw { position: absolute; cursor: crosshair; touch-action: none; outline: 3px solid var(--blue); outline-offset: -3px; }
+.draw i { position: absolute; border: 3px solid var(--white); box-shadow: 0 0 0 2px var(--blue), inset 0 0 0 2px var(--blue); }
 /* The film's closing scene, for the front page and signing in. The deck sits at the same share of the picture at any size, and the words start just under it. */
 .scene { flex: 1; min-height: 100svh; position: relative; overflow: hidden; display: grid; grid-template-rows: minmax(0, 40fr) minmax(min-content, 60fr); background: #2f5fb8 url(./art/bridge-tall.webp) 50% 50% / cover; }
 @media (min-aspect-ratio: 1/1) { .scene { grid-template-rows: minmax(0, 43fr) minmax(min-content, 57fr); background-image: url(./art/bridge-wide.webp); } }

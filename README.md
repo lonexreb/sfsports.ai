@@ -43,6 +43,7 @@ No licence is granted yet. All rights reserved.
 - **Reports** are made once, when a coach adds a saved stats page, and stored. Opening one only reads it. The page itself is not kept, only the plays.
 - **The film room** is one page for one game: the film, every play from the official record beside it, filters, slow motion and keys. Its list is counted when the page opens, with accepted corrections in it. It works with film alone.
 - **Tags** are plays a coach marks by hand in the film room, for games with no stats page. Their totals are counted apart and never mixed with the official record. A tag keeps which film it was made on.
+- **A clock we cannot find** is shown to us by a coach, who draws a box round it. The worker then looks only there. With no clock on the picture, a coach presses "Happens now" on a play, and `nearby` in `report/film.mjs` places the plays around it, as sure only when the clock cannot have stopped in between.
 - **What coaches say** is kept beside the official record, never in it (`report/edits.mjs`). A play marked wrong still counts until a coach accepts it, and a picked fix is judged in every later report. Each of these changes makes the reports again from that game on.
 
 ### Run it on your own computer

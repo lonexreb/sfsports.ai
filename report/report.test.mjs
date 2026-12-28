@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { clip, usable } from './film.mjs';
+import { clip, nearby, placed, usable } from './film.mjs';
 import { correction } from './edits.mjs';
 import { allPlays, makeReport, makeReports, joinSeason, pick, seasonOf } from './make.mjs';
 
@@ -85,4 +85,23 @@ test('the film room lists every play once, in order, and finds it by kind, team 
   }
   const r = saved(league[0])[0], first = r.record.game.events.find(e => e.type === 'shot');
   assert.equal(allPlays(r, [{ game_id: r.id, event_id: first.id, field: 'deleted', to_value: true }]).plays.some(p => p.id === first.id), false, 'an accepted correction counts here too');
+});
+test('with no clock on the film, plays placed by hand say where others can be', () => {
+  const m = (at, clock, period = 1) => ({ at, clock, period }), near = (ms, clock, more) => nearby(ms, { period: 1, clock, ...more });
+  assert.deepEqual(placed(100), { start: 94, end: 102, sure: true }); assert.equal(placed(2).start, 0);
+  assert.deepEqual(near([m(100, 600), m(161, 540)], 580), { start: 114, end: 124, sure: true }); // the clock never stopped, so there is one place for it
+  assert.equal(near([m(100, 600), m(161, 540)], 580, { about: true }).sure, false);
+  assert.deepEqual(near([m(100, 600), m(180, 540)], 580), { start: 114, end: 143, sure: false }); // stopped for 20 seconds somewhere between
+  assert.equal(near([m(100, 600), m(260, 540)], 580), null); // stopped for too long to be of use
+  assert.equal(near([m(100, 600)], 580).sure, false); assert.equal(near([m(100, 600)], 400), null); // nothing after it yet
+  assert.equal(near([m(100, 600)], 700), null); assert.equal(near([m(100, 600, 2)], 580), null); assert.equal(near([], 580), null);
+  assert.deepEqual(near([m(100, 600)], 600), { start: 90, end: 120, sure: false }); // two free throws share a clock time
+  assert.equal(near([m(100, 500), m(160, 540)], 520), null); assert.equal(near([m(100, 600), m(110, 540)], 580), null); // places that cannot both be right
+  // Any run of the clock with stops: a play between two placed ones is always inside its clip, or has none.
+  for (let seed = 1; seed < 200; seed++) {
+    let r = seed; const rnd = () => (r = r * 48271 % 2147483647) / 2147483647, all = []; let at = 50, clock = 1200;
+    while (clock > 30) { const ran = 1 + Math.floor(rnd() * 25), stop = rnd() < .4 ? Math.floor(rnd() * 25) : 0; at += ran + stop; clock -= ran; all.push(m(at, clock)); }
+    const some = all.filter(() => rnd() < .5); if (some.length < 2) continue;
+    for (const p of all) { const c = near(some, p.clock); if (c && p.at > some[0].at && p.at < some.at(-1).at) assert.ok(c.start <= p.at && p.at <= c.end, JSON.stringify({ p, c })); }
+  }
 });

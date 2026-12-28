@@ -67,8 +67,9 @@ def read_clock(film):
     from clock import track
     url = link(film, LEASE['read_clock'])
     first_byte(url)
-    box = scoreboard.find(url)
-    return {'track': compact(track(scoreboard.readings(url, box))) if box else []}
+    drawn = film.get('clock_box')  # a coach showed us where the clock is
+    box = scoreboard.find_in(url, drawn) if drawn else scoreboard.find(url)
+    return {'track': compact(track(scoreboard.readings(url, box, scoreboard.CLOSE if drawn else scoreboard.WIDE))) if box else []}
 
 
 def link(film, seconds):
@@ -97,7 +98,7 @@ def work_once(kinds=('read_film', 'read_clock')):
     if not jobs: return False
     job, answer = jobs[0], {}
     try:
-        films = ask(f"films?id=eq.{job['film_id']}&select=storage_key,bytes", method='GET')
+        films = ask(f"films?id=eq.{job['film_id']}&select=storage_key,bytes,clock_box", method='GET')
         if not films: return True  # removed while it waited; its job went with it
         answer = {'facts': check(films[0]) if job['kind'] == 'read_film' else read_clock(films[0])}
     except Unusable as e: answer = {'problem': str(e), 'final': True}

@@ -98,6 +98,21 @@ try {
   await coach.getByRole('button', { name: /^68\s*Example College, 34 of 34/ }).click(); assert.equal(await coach.locator('.plays li').count(), 34); await coach.locator('.plays').getByText(/#\d .*Moss/).first().waitFor(); ok('a number opens exactly its plays, with who did it');
   await coach.getByText('Change or remove the play-by-play').click(); await coach.getByRole('button', { name: 'My team is Sample State' }).click(); await coach.getByText('You lost by 7').waitFor();
   await coach.getByRole('button', { name: 'My team is Example College' }).click(); await coach.getByText('You won by 7').waitFor(); ok('the wrong team can be switched');
+  // The clock was not found. A coach places plays by hand, then draws a box, and the worker looks inside it.
+  await coach.getByRole('link', { name: 'Open the film room' }).click(); await coach.getByRole('heading', { name: 'Help us find the plays' }).waitFor(); const found = n => coach.getByText(n ? `67 plays, ${n} found on the film.` : 'could not read a game clock').first().waitFor(), idle = () => coach.locator('.room[aria-busy=false]').waitFor();
+  await found(0); await moment(50); await coach.locator('.picks li').first().getByRole('button', { name: /happens now$/ }).click(); await coach.locator('.picks li').first().getByRole('button', { name: /^Undo the place/ }).waitFor(); await idle();
+  await coach.locator('.picks li').first().locator('button').first().click(); await coach.waitForFunction(() => { const v = document.querySelector('.room video'); return !v.seeking && v.currentTime >= 44 && v.currentTime < 52; });
+  await coach.locator('.picks li').nth(1).locator('button').first().click(); await coach.getByText('We worked this out from the plays you placed').waitFor(); await shot(coach, 'by-hand-phone');
+  await coach.reload(); await coach.locator('.picks li').first().getByRole('button', { name: /^Undo the place/ }).click(); await found(0); ok('a play placed by hand is kept, places the next one as unsure, and can be undone');
+  for (const [name, size] of [['phone', { width: 390, height: 844 }], ['computer', { width: 1440, height: 900 }]]) {
+    await coach.setViewportSize(size); await press('Show us the clock'); await coach.locator('.draw').scrollIntoViewIfNeeded(); assert.equal(await coach.locator('.room video[controls]').count(), 0, 'nothing covers the scoreboard'); assert.equal(await coach.getByRole('button', { name: 'Read this clock' }).isEnabled(), false);
+    const [pic, vid] = await Promise.all(['.draw', '.room video'].map(q => coach.locator(q).boundingBox())); assert.ok(Math.abs(pic.width / pic.height - 16 / 9) < .02 && pic.x >= vid.x - 1 && pic.y >= vid.y - 1, 'the box is drawn on the picture');
+    await coach.mouse.move(pic.x + pic.width * .75, pic.y + pic.height * .8); await coach.mouse.down(); await coach.mouse.move(pic.x + pic.width * .6, pic.y + pic.height * .7, { steps: 4 }); await coach.mouse.up();
+    if (process.env.SHOTS) await coach.screenshot({ path: `${process.env.SHOTS}/draw-${name}.png` }); if (name === 'phone') await press('Cancel');
+  }
+  await press('Read this clock'); await coach.getByText('We are reading the clock where you showed us').waitFor(); await coach.setViewportSize({ width: 390, height: 844 });
+  execFileSync('npm', ['run', 'worker', '--', '--once'], { cwd: new URL('../../..', import.meta.url), stdio: 'pipe' });
+  await coach.getByText('We could not read a clock inside your box').waitFor({ timeout: 15000 }); ok('the clock is looked for again inside the box a coach drew'); await coach.goto(gameUrl);
   // This test film has no scoreboard, so the clock the worker would have read is put in by hand: 10:00 to 9:00 in the first minute.
   const own = Object.fromEntries((await readFile(new URL('../../../film/.env.local', import.meta.url), 'utf8')).trim().split('\n').map(l => l.replaceAll('"', '').split(/=(.*)/)));
   const filmId = play.match(/films\/([^/]+)/)[1], track = [...Array.from({ length: 60 }, (_, i) => [i, i + 1, 1, 600 - i]), [80, 80, 2, 600], [90, 90, 3, 600], [100, 100, 4, 600]];
