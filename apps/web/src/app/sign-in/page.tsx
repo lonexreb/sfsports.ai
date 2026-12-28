@@ -6,8 +6,8 @@ import { safePath } from '@/lib/rules';
 import { SignInForm } from './form';
 
 export const metadata: Metadata = { title: 'Sign in' };
-export default async function Page({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
-  const next = safePath((await searchParams).next);
+export default async function Page({ searchParams }: { searchParams: Promise<{ next?: string | string[]; link?: string }> }) {
+  const q = await searchParams, next = safePath(q.next), byLink = process.env.SIGN_IN_BY === 'link';
   if (await person()) redirect(next);
-  return <><Top /><main className="page"><div className="head"><h1>Sign in</h1><p className="muted">New here? The same code makes your account.</p></div><SignInForm next={next} /></main></>;
+  return <><Top /><main className="page"><div className="head"><h1>Sign in</h1><p className="muted">New here? The same {byLink ? 'link' : 'code'} makes your account.</p></div><SignInForm next={next} byLink={byLink} oops={q.link === 'bad' ? 'That link did not work here. Ask for a new one, and open it in this browser.' : undefined} /></main></>;
 }

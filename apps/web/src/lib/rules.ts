@@ -10,6 +10,9 @@ export function safePath(v: unknown): string {
 export const MB = 1024 * 1024;
 export const PART = 16 * MB;
 export const MAX_FILM = 20 * 1024 * MB;
+// Storage plans differ in how big one file may be. FILM_MAX_MB says so when it is less than ours.
+export const filmLimit = (mb = process.env.FILM_MAX_MB) => Number(mb) > 0 ? Math.min(MAX_FILM, Number(mb) * MB) : MAX_FILM;
+export const sizeWords = (bytes: number) => bytes >= 1024 * MB ? `${Math.floor(bytes / 1024 / MB)} GB` : `${Math.floor(bytes / MB)} MB`;
 export const partsIn = (bytes: number) => Math.ceil(bytes / PART);
 export const partBytes = (n: number, bytes: number) => Math.min(PART, bytes - (n - 1) * PART);
 
