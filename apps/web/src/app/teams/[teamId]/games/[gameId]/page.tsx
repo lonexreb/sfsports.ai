@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { Top } from '@/components/top';
 import { db, mustSignIn } from '@/lib/db';
 import type { Clip, Report as Data, Track } from '@/lib/report-types';
-import { isId } from '@/lib/rules';
+import { filmLimit, isId } from '@/lib/rules';
 import { day } from '@/lib/words';
 import { clip, usable } from '../../../../../../../../report/film.mjs';
 import { Film } from './film';
@@ -41,7 +41,7 @@ export default async function Game({ params }: { params: Promise<{ teamId: strin
     <div className="head"><p><Link href={`/teams/${teamId}`}>{g.teams.name}</Link></p><h1>{g.at_home ? '' : 'at '}{g.opponent}</h1>
       <p className="muted">{day(g.played_on)}{g.points_us !== null && `. ${g.points_us > g.points_them! ? 'Won' : g.points_us < g.points_them! ? 'Lost' : 'Tied'} ${g.points_us}-${g.points_them}`}</p></div>
     {report && linked && <Report data={report} clips={linked.clips} filmNote={linked.note} teamId={teamId} filmSrc={film?.status === 'ready' ? `/api/films/${film.id}/play` : null} />}
-    <section><h2>Film</h2><Film gameId={gameId} film={film} canEdit={canEdit} /></section>
+    <section><h2>Film</h2><Film gameId={gameId} film={film} limit={filmLimit()} canEdit={canEdit} /></section>
     {(canEdit || r) && <section><h2>Play-by-play</h2>{canEdit
       ? <StatsPage gameId={gameId} made={!!report} read={r && { us: r.teams[r.us]!.name, them: r.teams[r.opp]!.name, score: `${r.final[r.us]}-${r.final[r.opp]}` }} />
       : <p className="muted">The report is counted from the official play-by-play.</p>}</section>}

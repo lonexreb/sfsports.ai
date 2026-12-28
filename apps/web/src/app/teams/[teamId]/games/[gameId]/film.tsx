@@ -1,13 +1,14 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { MAX_FILM, sizeWords } from '@/lib/rules';
 import { sendFilm, UploadError } from '@/lib/upload';
 
 type Row = { id: string; file_name: string; bytes: number; status: 'uploading' | 'uploaded' | 'processing' | 'ready' | 'failed'; problem: string | null; seconds: number | null; codec: string | null };
 const never = () => () => {};
 type Now = { part: number; note?: string } | null; // part: how much has arrived, from 0 to 1
 
-export function Film({ gameId, film, canEdit }: { gameId: string; film: Row | null; canEdit: boolean }) {
+export function Film({ gameId, film, canEdit, limit }: { gameId: string; film: Row | null; canEdit: boolean; limit: number }) {
   const router = useRouter(), stop = useRef<AbortController | null>(null);
   const [now, setNow] = useState<Now>(null), [error, setError] = useState(''), [removing, setRemoving] = useState(false);
   const sending = now !== null;
@@ -62,7 +63,7 @@ export function Film({ gameId, film, canEdit }: { gameId: string; film: Row | nu
   if (now) return <div className="stack"><p role="status">{now.note ?? 'Sending your film. Keep this page open.'}</p>
     <progress max={1} value={now.part} aria-label="Upload" /><p className="muted">{Math.floor(now.part * 100)}%</p>
     <button className="btn" onClick={() => stop.current?.abort()}>Pause</button></div>;
-  if (!film) return <div className="stack">{canEdit ? <><p>Send the whole game in one file, up to 20 GB. If the connection drops, it carries on from where it stopped.</p>{pick('Choose film')}</> : <p className="muted">No film yet.</p>}{oops}</div>;
+  if (!film) return <div className="stack">{canEdit ? <><p>{limit < MAX_FILM ? `Only short clips for now: one file of up to ${sizeWords(limit)}.` : `Send the whole game in one file, up to ${sizeWords(limit)}.`} If the connection drops, it carries on from where it stopped.</p>{pick('Choose film')}</> : <p className="muted">No film yet.</p>}{oops}</div>;
 
   const drop = canEdit && <details><summary>Remove this film</summary><button className="btn" onClick={remove} disabled={removing}>{removing ? 'Removing' : 'Remove it for the whole team'}</button></details>;
   if (film.status === 'uploading') return <div className="stack"><p>{film.file_name} is not finished uploading.</p>{canEdit && <p className="muted">Choose the same file to carry on from where it stopped.</p>}{canEdit && pick('Carry on')}{oops}{drop}</div>;

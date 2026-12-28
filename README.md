@@ -55,4 +55,6 @@ npm run build -w apps/web && npm start -w apps/web
 
 Open http://127.0.0.1:3000. Sign-in codes arrive at http://127.0.0.1:54324. Tests: `npm test -w apps/web` and `npm run test:e2e -w apps/web`.
 
-Before going live: turn on email confirmation in the hosted project as in `supabase/config.jsonc`, use the code email template, and allow the site's address in the storage bucket's CORS rules.
+Before going live: turn on email confirmation in the hosted project as in `supabase/config.jsonc`, set the site's address there, and either use the code email template or set `SIGN_IN_BY=link`.
+
+Everything can run on Supabase's free plan for a trial: set `FILM_ENDPOINT` to the project's S3 address and `FILM_MAX_MB=50`. That plan stores 1 GB in files of up to 50 MB, so clips and not whole games, and its own emails only reach the project's own team, two an hour. For real games, point the same settings at bigger storage.

@@ -1,9 +1,9 @@
 'use server';
-import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import type { Answer } from '@/components/form';
 import { db, mustSignIn } from '@/lib/db';
+import { site } from '@/lib/site';
 import { isId } from '@/lib/rules';
 
 const text = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
@@ -38,8 +38,7 @@ export async function invite(teamId: string, _: Invite, form: FormData): Promise
   if (!isId(teamId)) return { error: TRY };
   const { data, error } = await (await db()).rpc('create_invite', { team: teamId, role: form.get('role') === 'viewer' ? 'viewer' : 'coach' });
   if (error) return { error: error.code === '42501' ? 'Only the team owner can invite.' : TRY };
-  const h = await headers();
-  return { link: `${process.env.SITE_URL ?? `${h.get('x-forwarded-proto') ?? 'http'}://${h.get('host')}`}/join/${data}` };
+  return { link: `${await site()}/join/${data}` };
 }
 
 export async function join(token: string, _: Answer): Promise<Answer> {

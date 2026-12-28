@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db, person } from '@/lib/db';
 import { no } from '@/lib/films';
-import { isId, MAX_FILM } from '@/lib/rules';
+import { filmLimit, isId, sizeWords } from '@/lib/rules';
 import { dropUpload, openUpload } from '@/lib/store';
 
 // Start an upload: write down the film, then open a place for its parts.
@@ -11,7 +11,7 @@ export async function POST(req: Request) {
   const { gameId, name, bytes, mime } = body ?? {};
   if (!isId(gameId) || typeof name !== 'string' || !name || typeof mime !== 'string' || !/^video\/[\w.+-]+$/.test(mime)) return no(400, 'Choose a video file.');
   if (typeof bytes !== 'number' || !Number.isInteger(bytes) || bytes < 1) return no(400, 'That file is empty.');
-  if (bytes > MAX_FILM) return no(413, 'That film is over 20 GB. Export it at 1080p and try again.');
+  if (bytes > filmLimit()) return no(413, `That film is over ${sizeWords(filmLimit())}. Make it smaller or shorter and try again.`);
 
   const sb = await db();
   const { data: game } = await sb.from('games').select('team_id').eq('id', gameId).maybeSingle();
