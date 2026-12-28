@@ -63,7 +63,8 @@ await add(resolve(here, APP ? 'src/app.mjs' : 'src/single.mjs'));
 
 const js = ("'use strict';(()=>{" + out.join('\n') + '})();').replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
 new Script(js); // stops here if the bundle is not valid
-const css = readFileSync(resolve(here, 'src/style.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\n\s*/g, '\n').trim();
+const css = readFileSync(resolve(here, 'src/style.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\n\s*/g, '\n').trim()
+  .replace(/url\(([\w./-]+\.(webp|woff2))\)/g, (_, f, kind) => `url(data:${kind === 'webp' ? 'image' : 'font'}/${kind};base64,${readFileSync(resolve(here, 'src', f), 'base64')})`);
 const data = JSON.stringify(packed).replace(/</g, '\\u003c');
 const html = readFileSync(resolve(here, APP ? 'src/app.html' : 'src/page.html'), 'utf8')
   .replace('/*CSS*/', () => css).replace('/*DATA*/', () => data).replace('/*JS*/', () => js);
