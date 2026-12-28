@@ -59,6 +59,10 @@ That starts the database, sign-in, film storage, two film workers and the app, a
 
 Film can be up to 20 GB, and needs about twice its size free in Docker while it is being sent.
 
+### Keep a copy
+
+Stop the app, then run `npm run backup`. It saves everything (people, teams, games, tags and film) to a new folder in `sfsports-backups` in your home folder, or to the folder you name after it. A copy is as big as your film, so an outside drive is a good place. To bring one back, run `npm run restore -- <folder>`. It checks the copy first, and saves what is there now before it replaces it.
+
 ### Work on it
 
 `npm start` builds the app once. To see changes as you make them, use `npm run db:start`, `npm run dev:env -w apps/web` and `npm run dev -w apps/web`. To run the film worker without Docker: `pip install -r film/requirements.txt`, install ffmpeg, then `npm run worker`. Tests need the app and database running (with `SITE` set to the address it printed, if that is not port 3000): `npm test -w apps/web`, `npm run test:worker` and `npm run test:e2e -w apps/web`. Turn the workers in Docker off first (`docker stop sfsports-read-film sfsports-read-clock`), or they take the tests' jobs.

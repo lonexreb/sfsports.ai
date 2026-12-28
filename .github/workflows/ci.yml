@@ -71,3 +71,8 @@ jobs:
           curl -sf http://127.0.0.1:3001/sign-in > /dev/null
           test "$(docker ps -q --filter name=sfsports-read | wc -l)" = 2
           pkill -INT -f scripts/local.mjs; for i in $(seq 60); do test -z "$(docker ps -q)" && exit 0; sleep 1; done; docker ps; exit 1
+      - name: a copy of the data can be saved and brought back
+        run: |
+          npm run backup /tmp/copy; docker volume rm supabase_db_sfsports.ai supabase_storage_sfsports.ai
+          npm run restore -- /tmp/copy; npm run db:start
+          docker exec supabase_db_sfsports.ai psql -U postgres -Atc "select count(*) from storage.buckets where id = 'film'" | grep -qx 1
