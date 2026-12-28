@@ -1,0 +1,275 @@
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
+
+export type Database = {
+  
+  "public": {
+          Tables: {
+            "films": {
+                  Row: {
+                    "added_by": string | null,"bytes": number,"created_at": string,"file_name": string,"game_id": string,"id": string,"mime": string,"problem": string | null,"status": Database["public"]['Enums']["film_status"],"storage_key": string | null,"team_id": string,"upload_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "added_by"?: string | null,"bytes": number,"created_at"?: string,"file_name": string,"game_id": string,"id"?: string,"mime": string,"problem"?: string | null,"status"?: Database["public"]['Enums']["film_status"],"storage_key"?: never,"team_id": string,"upload_id"?: string | null
+                  }
+                  Update: {
+                    "added_by"?: string | null,"bytes"?: number,"created_at"?: string,"file_name"?: string,"game_id"?: string,"id"?: string,"mime"?: string,"problem"?: string | null,"status"?: Database["public"]['Enums']["film_status"],"storage_key"?: never,"team_id"?: string,"upload_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "films_game_id_team_id_fkey"
+      columns: ["game_id","team_id"]
+isOneToOne: false
+      referencedRelation: "games"
+      referencedColumns: ["id","team_id"]
+    }
+                  ]
+                },"games": {
+                  Row: {
+                    "at_home": boolean,"created_at": string,"id": string,"opponent": string,"played_on": string,"points_them": number | null,"points_us": number | null,"team_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "at_home"?: boolean,"created_at"?: string,"id"?: string,"opponent": string,"played_on": string,"points_them"?: number | null,"points_us"?: number | null,"team_id": string
+                  }
+                  Update: {
+                    "at_home"?: boolean,"created_at"?: string,"id"?: string,"opponent"?: string,"played_on"?: string,"points_them"?: number | null,"points_us"?: number | null,"team_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "games_team_id_fkey"
+      columns: ["team_id"]
+isOneToOne: false
+      referencedRelation: "teams"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"invites": {
+                  Row: {
+                    "created_by": string | null,"expires_at": string,"id": string,"role": Database["public"]['Enums']["team_role"],"team_id": string,"token_hash": string,"used_at": string | null,"used_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_by"?: string | null,"expires_at"?: string,"id"?: string,"role": Database["public"]['Enums']["team_role"],"team_id": string,"token_hash": string,"used_at"?: string | null,"used_by"?: string | null
+                  }
+                  Update: {
+                    "created_by"?: string | null,"expires_at"?: string,"id"?: string,"role"?: Database["public"]['Enums']["team_role"],"team_id"?: string,"token_hash"?: string,"used_at"?: string | null,"used_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "invites_team_id_fkey"
+      columns: ["team_id"]
+isOneToOne: false
+      referencedRelation: "teams"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"jobs": {
+                  Row: {
+                    "attempts": number,"created_at": string,"done_at": string | null,"failed_at": string | null,"film_id": string | null,"id": number,"kind": string,"lease": string | null,"leased_until": string | null,"problem": string | null,"run_after": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempts"?: number,"created_at"?: string,"done_at"?: string | null,"failed_at"?: string | null,"film_id"?: string | null,"id"?: never,"kind": string,"lease"?: string | null,"leased_until"?: string | null,"problem"?: string | null,"run_after"?: string
+                  }
+                  Update: {
+                    "attempts"?: number,"created_at"?: string,"done_at"?: string | null,"failed_at"?: string | null,"film_id"?: string | null,"id"?: never,"kind"?: string,"lease"?: string | null,"leased_until"?: string | null,"problem"?: string | null,"run_after"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "jobs_film_id_fkey"
+      columns: ["film_id"]
+isOneToOne: false
+      referencedRelation: "films"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"team_members": {
+                  Row: {
+                    "joined_at": string,"role": Database["public"]['Enums']["team_role"],"team_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "joined_at"?: string,"role": Database["public"]['Enums']["team_role"],"team_id": string,"user_id": string
+                  }
+                  Update: {
+                    "joined_at"?: string,"role"?: Database["public"]['Enums']["team_role"],"team_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "team_members_team_id_fkey"
+      columns: ["team_id"]
+isOneToOne: false
+      referencedRelation: "teams"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"teams": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"id": string,"name": string,"squad": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"name": string,"squad"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"name"?: string,"squad"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                }
+          }
+          Views: {
+            [_ in never]: never
+          }
+          Functions: {
+            "accept_invite":
+{ Args: { "token": string }; Returns: string
+                           },
+"claim_job":
+{ Args: { "kinds": (string)[],"lease_seconds"?: number,"max_attempts"?: number }; Returns: {
+              "film_id": string,"id": number,"kind": string,"lease": string
+            }[]
+                           },
+"create_invite":
+{ Args: { "role"?: Database["public"]['Enums']["team_role"],"team": string }; Returns: string
+                           },
+"create_team":
+{ Args: { "name": string,"squad"?: string }; Returns: string
+                           },
+"delete_film":
+{ Args: { "film": string }; Returns: undefined
+                           },
+"finish_film":
+{ Args: { "film": string }; Returns: undefined
+                           },
+"finish_job":
+{ Args: { "error"?: string,"held": string,"job": number }; Returns: boolean
+                           },
+"start_film":
+{ Args: { "film": string,"upload": string }; Returns: undefined
+                           }
+          }
+          Enums: {
+            "film_status": "uploading"|"uploaded"|"processing"|"ready"|"failed","team_role": "owner"|"coach"|"viewer"
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        }
+}
+
+type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+  ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+  ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+  : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+  ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+  : never
+
+export const Constants = {
+  "public": {
+          Enums: {
+            "film_status": ["uploading", "uploaded", "processing", "ready", "failed"],"team_role": ["owner", "coach", "viewer"]
+          }
+        }
+} as const

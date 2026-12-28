@@ -1,0 +1,20 @@
+// Small checks shared by pages, routes and tests. No server or browser code in here.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const isId = (v: unknown): v is string => typeof v === 'string' && UUID.test(v);
+
+// Only a path on this site. "//evil.com" and "/\evil.com" would leave it.
+export function safePath(v: unknown): string {
+  return typeof v === 'string' && /^\/(?![/\\])[^\s\\]*$/.test(v) ? v : '/teams';
+}
+
+export const MB = 1024 * 1024;
+export const PART = 16 * MB;
+export const MAX_FILM = 20 * 1024 * MB;
+export const partsIn = (bytes: number) => Math.ceil(bytes / PART);
+export const partBytes = (n: number, bytes: number) => Math.min(PART, bytes - (n - 1) * PART);
+
+// The parts that must be sent again: missing ones, and any whose size is wrong.
+export function partsLeft(bytes: number, have: { n: number; bytes: number }[]): number[] {
+  const good = new Set(have.filter(p => p.bytes === partBytes(p.n, bytes)).map(p => p.n));
+  return Array.from({ length: partsIn(bytes) }, (_, i) => i + 1).filter(n => !good.has(n));
+}

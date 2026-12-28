@@ -1,0 +1,47 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { Form } from '@/components/form';
+import { Top } from '@/components/top';
+import { db, mustSignIn } from '@/lib/db';
+import { isId } from '@/lib/rules';
+import { day, filmWord } from '@/lib/words';
+import { addGame } from '../actions';
+import { InviteForm } from './invite';
+
+const SHOWN = 50;
+export default async function Team({ params, searchParams }: { params: Promise<{ teamId: string }>; searchParams: Promise<{ from?: string }> }) {
+  const { teamId } = await params, from = Math.max(0, Math.floor(Number((await searchParams).from)) || 0);
+  const me = await mustSignIn(`/teams/${teamId}`);
+  if (!isId(teamId)) notFound();
+  const sb = await db();
+  // Three questions at once, not one after another.
+  const [team, games, people] = await Promise.all([
+    sb.from('teams').select('name, squad').eq('id', teamId).maybeSingle(),
+    sb.from('games').select('id, opponent, played_on, at_home, points_us, points_them, films(status)').eq('team_id', teamId).order('played_on', { ascending: false }).order('id').range(from, from + SHOWN),
+    sb.from('team_members').select('user_id, role').eq('team_id', teamId),
+  ]);
+  const broken = team.error ?? games.error ?? people.error;
+  if (broken) throw new Error(broken.message);
+  if (!team.data) notFound();
+  const role = people.data!.find(p => p.user_id === me.id)?.role, list = games.data!.slice(0, SHOWN), more = games.data!.length > SHOWN;
+  const add = <Form action={addGame.bind(null, teamId)} button="Add game" busy="Adding">
+    <label>Opponent<input name="opponent" maxLength={80} required /></label>
+    <div className="pair"><label>Date<input name="date" type="date" required /></label><label>Where<select name="where"><option value="home">Home</option><option value="away">Away</option></select></label></div>
+    <div className="pair"><label>Your score<input name="us" inputMode="numeric" pattern="[0-9]*" /></label><label>Their score<input name="them" inputMode="numeric" pattern="[0-9]*" /></label></div>
+  </Form>;
+  return <><Top signedIn /><main className="page">
+    <div className="head"><p><Link href="/teams">All teams</Link></p><h1>{team.data.name}</h1>{team.data.squad && <p className="muted">{team.data.squad}</p>}</div>
+    <section><h2>Games</h2>
+      {list.length ? <ul className="list">{list.map(g => <li key={g.id}><Link className="row" href={`/teams/${teamId}/games/${g.id}`}>
+        <span><b>{g.at_home ? '' : 'at '}{g.opponent}</b><small>{day(g.played_on)}. {filmWord(g.films.map(f => f.status))}</small></span>
+        {g.points_us !== null && <span className="score">{g.points_us}-{g.points_them}</span>}</Link></li>)}</ul>
+        : <p className="muted">{from ? 'No more games.' : role === 'viewer' ? 'No games yet.' : 'Add your first game, then send its film.'}</p>}
+      {(from > 0 || more) && <div className="acts">{from > 0 && <Link className="btn" href={`?from=${Math.max(0, from - SHOWN)}`}>Newer games</Link>}{more && <Link className="btn" href={`?from=${from + SHOWN}`}>Older games</Link>}</div>}
+      {role !== 'viewer' && (list.length || from ? <details><summary>Add a game</summary>{add}</details> : add)}
+    </section>
+    <section><h2>People</h2>
+      <p>{people.data!.length === 1 ? 'Only you can see this team.' : `${people.data!.length} people can see this team.`}</p>
+      {role === 'owner' && <InviteForm teamId={teamId} />}
+    </section>
+  </main></>;
+}
