@@ -12,6 +12,7 @@ After a basketball game, a coach opens one page that says what to fix, shows the
 | `report/` | Turns a team's saved games into finished reports, and a play into its place on the film. |
 | `shapes/` | The data shapes everything shares. |
 | `games/` | Generates the invented seasons. |
+| `art/` | Draws the bridge pictures the pages use. `node art/make.mjs` paints them again. |
 | `page/` | The clickable demo: one HTML file, no server. |
 | `checks/` | Tests written separately from the code they check. |
 
