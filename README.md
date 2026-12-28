@@ -37,7 +37,7 @@ No licence is granted yet. All rights reserved.
 
 - **Privacy** is enforced in the database (`supabase/migrations`), not only in the pages. `apps/web/tests/privacy.test.ts` tries to break it as real signed-in users.
 - **Film** goes from the browser straight to storage in 16 MB parts. A dropped upload sends only the missing parts.
-- **Slow work** waits in the `jobs` table for a background worker. The worker is not built yet.
+- **Slow work** waits in the `jobs` table for a background worker. `film/worker.py` takes one job at a time and checks that each film arrived whole and can be read. Run more of them to go faster.
 
 Run it on your own computer (needs Docker and Node 22):
 
@@ -47,6 +47,7 @@ pip install "moto[server]==5.2.7"   # stands in for film storage
 npm run db:start
 npm run dev:env -w apps/web
 npm run dev:storage -w apps/web     # in its own window
+npm run worker                      # in its own window, after pip install -r film/requirements.txt; needs ffmpeg
 npm run build -w apps/web && npm start -w apps/web
 ```
 

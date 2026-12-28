@@ -351,7 +351,7 @@ async function queued(more = {}) {
   return { kind, f, id: id as number };
 }
 const claim = async (kind: string, more = {}) => (await good(admin.rpc('claim_job', { kinds: [kind], ...more })) as any[])[0];
-const finish = (job: number, held: string | null, error?: string) => good(admin.rpc('finish_job', { job, held, ...(error !== undefined && { error }) }).then(r => ({ data: { closed: r.data }, error: r.error }))).then(x => x.closed);
+const finish = (job: number, held: string | null, error?: string) => good(admin.rpc('finish_job', { job, held, ...(error !== undefined && { problem: error }) }).then(r => ({ data: { closed: r.data }, error: r.error }))).then(x => x.closed);
 const past = () => new Date(Date.now() - 1000).toISOString();
 
 test('queue: eight workers and five jobs, no job is given out twice', async () => {

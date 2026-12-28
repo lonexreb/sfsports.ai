@@ -7,14 +7,14 @@ export type Database = {
           Tables: {
             "films": {
                   Row: {
-                    "added_by": string | null,"bytes": number,"created_at": string,"file_name": string,"game_id": string,"id": string,"mime": string,"problem": string | null,"status": Database["public"]['Enums']["film_status"],"storage_key": string | null,"team_id": string,"upload_id": string | null
+                    "added_by": string | null,"bytes": number,"codec": string | null,"created_at": string,"file_name": string,"game_id": string,"height": number | null,"id": string,"mime": string,"problem": string | null,"seconds": number | null,"status": Database["public"]['Enums']["film_status"],"storage_key": string | null,"team_id": string,"upload_id": string | null,"width": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "added_by"?: string | null,"bytes": number,"created_at"?: string,"file_name": string,"game_id": string,"id"?: string,"mime": string,"problem"?: string | null,"status"?: Database["public"]['Enums']["film_status"],"storage_key"?: never,"team_id": string,"upload_id"?: string | null
+                    "added_by"?: string | null,"bytes": number,"codec"?: string | null,"created_at"?: string,"file_name": string,"game_id": string,"height"?: number | null,"id"?: string,"mime": string,"problem"?: string | null,"seconds"?: number | null,"status"?: Database["public"]['Enums']["film_status"],"storage_key"?: never,"team_id": string,"upload_id"?: string | null,"width"?: number | null
                   }
                   Update: {
-                    "added_by"?: string | null,"bytes"?: number,"created_at"?: string,"file_name"?: string,"game_id"?: string,"id"?: string,"mime"?: string,"problem"?: string | null,"status"?: Database["public"]['Enums']["film_status"],"storage_key"?: never,"team_id"?: string,"upload_id"?: string | null
+                    "added_by"?: string | null,"bytes"?: number,"codec"?: string | null,"created_at"?: string,"file_name"?: string,"game_id"?: string,"height"?: number | null,"id"?: string,"mime"?: string,"problem"?: string | null,"seconds"?: number | null,"status"?: Database["public"]['Enums']["film_status"],"storage_key"?: never,"team_id"?: string,"upload_id"?: string | null,"width"?: number | null
                   }
                   Relationships: [
                     {
@@ -149,7 +149,7 @@ isOneToOne: false
 { Args: { "film": string }; Returns: undefined
                            },
 "finish_job":
-{ Args: { "error"?: string,"held": string,"job": number }; Returns: boolean
+{ Args: { "facts"?: Json,"final"?: boolean,"held": string,"job": number,"problem"?: string }; Returns: boolean
                            },
 "remove_member":
 { Args: { "member": string,"team": string }; Returns: undefined
