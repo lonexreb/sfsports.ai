@@ -9,7 +9,6 @@
     "test": "node --test tests/*.test.ts",
     "sample": "cd ../.. && npm run build:demo && mkdir -p apps/web/public && cp page/dist/app.html apps/web/public/sample.html",
     "dev:env": "./dev-env.sh",
-    "dev:storage": "moto_server -p 5005",
     "test:e2e": "node tests/e2e.mjs"
   },
   "devDependencies": {

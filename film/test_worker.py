@@ -1,4 +1,4 @@
-"""The worker against the local database and storage stand-in. Settings come from `npm run dev:env -w apps/web`."""
+"""The worker against the local database and film storage. Settings come from `npm run dev:env -w apps/web`."""
 import json, os, subprocess, tempfile, unittest, uuid
 import worker
 
@@ -13,8 +13,6 @@ def make(*args, ext='mp4'):
 class Worker(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        try: worker.store().create_bucket(Bucket=os.environ['FILM_BUCKET'])
-        except Exception: pass
         cls.film = make('-f', 'lavfi', '-i', 'testsrc=s=320x180:r=10:d=3', '-pix_fmt', 'yuv420p')
         cls.team = str(uuid.uuid4()); worker.ask('teams', {'id': cls.team, 'name': 'Worker test'})
 

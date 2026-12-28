@@ -19,7 +19,9 @@ _reader = None
 def reader():
     global _reader
     if _reader is None:
+        import onnxruntime
         from rapidocr import RapidOCR
+        onnxruntime.disable_telemetry_events()  # nothing about a team's film leaves this machine
         logging.getLogger('RapidOCR').setLevel(logging.ERROR)
         _reader = RapidOCR(params={'Global.log_level': 'error'})
     return _reader
