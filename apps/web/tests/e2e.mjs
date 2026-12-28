@@ -57,6 +57,9 @@ try {
   execFileSync('npm', ['run', 'worker', '--', '--once'], { cwd: new URL('../../..', import.meta.url), stdio: 'pipe' });
   await coach.getByText('game.mp4, 2 min').waitFor(); ok('the worker checks the film and the open page shows it');
   await shot(coach, 'game-film');
+  await coach.getByRole('link', { name: 'Open the film room' }).click(); await coach.getByText('Watching the whole film.').waitFor(); await coach.getByRole('button', { name: 'Forward 5 s' }).click();
+  await coach.waitForFunction(() => document.querySelector('.room video').currentTime === 5); assert.equal(await coach.getByRole('button', { name: 'Next play' }).count(), 0); await shot(coach, 'film-room-no-stats');
+  await coach.getByRole('link', { name: 'Back to the game' }).click(); await coach.getByLabel('Choose saved page').waitFor({ state: 'attached' }); ok('the film room works before there are any stats');
 
   // The official play-by-play, from a made-up saved page: a wrong file, a wrong date, then the right one.
   const stats = html => ({ name: 'boxscore.html', mimeType: 'text/html', buffer: Buffer.from(html) });
@@ -81,9 +84,29 @@ try {
   await coach.waitForFunction(() => { const v = document.querySelector('.plays video'); return v && v.readyState >= 2 && v.currentTime >= 13 && v.currentTime < 24; }); ok('a play opens on the film at its game clock time');
   await shot(coach, 'game-report');
 
+  // The film room: any play in two presses, step through them, filter, slow down. Phone first, then a computer.
+  await coach.getByRole('link', { name: 'Open the film room' }).click(); await coach.getByText('67 plays, 2 found on the film.').waitFor();
+  const at = (from, to) => coach.waitForFunction(([a, b]) => { const v = document.querySelector('.room video'); return v.readyState >= 2 && !v.seeking && v.currentTime >= a && v.currentTime < b; }, [from, to]), nowOn = () => coach.locator('.now b').innerText();
+  await coach.locator('.picks li button').first().click(); await at(13, 24); assert.equal(await nowOn(), 'Three, made'); await shot(coach, 'film-room-phone'); ok('any play is two presses from the game page');
+  const next = coach.getByRole('button', { name: 'Next play' }), box = await coach.locator('.room video').boundingBox(); assert.ok(box.y >= 0 && box.y + box.height < 844, 'the film is on screen');
+  await next.click(); await at(33, 44); await coach.getByRole('button', { name: 'Previous play' }).click(); await at(13, 24); ok('next and previous play');
+  await coach.getByRole('combobox', { name: 'Team', exact: true }).selectOption({ label: 'Example College' }); await coach.getByText('35 plays, 1 found on the film.').waitFor();
+  await coach.getByRole('combobox', { name: 'Play', exact: true }).selectOption({ label: 'Threes, made or missed' }); await coach.getByText('1 play, 1 found on the film.').waitFor();
+  await coach.getByRole('combobox', { name: 'Player', exact: true }).selectOption({ index: 2 }); await coach.getByText('No plays like that in this game.').waitFor();
+  await coach.getByRole('combobox', { name: 'Play', exact: true }).selectOption(''); await coach.getByRole('combobox', { name: 'Team', exact: true }).selectOption(''); await coach.getByText('67 plays').waitFor(); ok('plays filter by kind, team and player');
+  await coach.setViewportSize({ width: 1440, height: 900 }); await coach.locator('.picks li button').first().click(); await at(13, 24); await coach.locator('.room').evaluate(r => r.scrollIntoView()); const last = await coach.getByLabel('Speed').boundingBox(); assert.ok(last.y + last.height <= 900, 'the film and its buttons fit one screen'); await shot(coach, 'film-room-computer');
+  await coach.locator('h1').click(); const time = () => coach.evaluate(() => document.querySelector('.room video').currentTime);
+  await coach.keyboard.press('n'); await at(33, 44); await coach.keyboard.press('s'); assert.equal(await coach.evaluate(() => document.querySelector('.room video').playbackRate), .5); await coach.keyboard.press('s');
+  await coach.keyboard.press(' '); const t0 = await time(); await coach.keyboard.press('ArrowRight'); await at(t0 + 4.9, t0 + 5.1); ok('the keyboard works it');
+  // A play stops by itself at its end, or goes on to the next one when asked.
+  const nearEnd = () => coach.evaluate(() => { const v = document.querySelector('.room video'); v.currentTime = 22; });
+  await coach.locator('.picks li button').first().click(); await at(13, 20); await nearEnd(); await coach.getByText('Press a play to watch it.').waitFor(); assert.equal(await coach.evaluate(() => document.querySelector('.room video').paused), true);
+  await coach.getByLabel('Play them one after another').check(); await coach.locator('.picks li button').first().click(); await at(13, 20); await nearEnd(); await at(33, 44); assert.equal(await nowOn(), 'Jump shot, made'); ok('plays stop at their end, or run on into the next');
+  await coach.setViewportSize({ width: 390, height: 844 }); await coach.goto(gameUrl);
+
   // Another person, on no team.
   const stranger = await open(); await signIn(stranger, `other${run}@example.com`); await stranger.getByRole('heading', { name: 'Create your team' }).waitFor();
-  for (const u of [teamUrl, gameUrl]) { await stranger.goto(u); await stranger.getByRole('heading', { name: 'Nothing here' }).waitFor(); }
+  for (const u of [teamUrl, gameUrl, gameUrl + '/film']) { await stranger.goto(u); await stranger.getByRole('heading', { name: 'Nothing here' }).waitFor(); }
   const api = play.replace('/play', '');
   assert.equal((await stranger.request.get(play)).status(), 404); assert.equal((await stranger.request.delete(api)).status(), 404);
   const record = `${SITE}/api/games/${gameUrl.split('/').pop()}/record`;
