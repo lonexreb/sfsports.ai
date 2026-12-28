@@ -90,7 +90,7 @@ try {
   assert.equal((await viewer.request.get(play, { maxRedirects: 0 })).status(), 302); assert.equal((await viewer.request.delete(api)).status(), 403); ok('invited viewer can watch, not change');
   await stranger.goto(SITE + link); await stranger.getByRole('button', { name: 'Join' }).click(); await stranger.getByText('does not work any more').waitFor(); ok('a used invite is refused');
 
-  await coach.goto(teamUrl); await shot(coach, 'team-people');
+  await coach.goto(teamUrl); await coach.getByText('2 people can see').waitFor(); await shot(coach, 'team-people');
   await coach.getByRole('listitem').filter({ hasText: `viewer${run}@` }).getByRole('button', { name: 'Remove' }).click(); await coach.getByText('Only you can see this team').waitFor();
   assert.equal((await viewer.request.get(play)).status(), 404); ok('a removed person loses the film at once');
 
