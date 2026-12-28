@@ -1,0 +1,12 @@
+{
+  "name": "sfsports",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build:demo": "node games/league.mjs && node page/build.mjs && SF_APP=1 node page/build.mjs",
+    "test:engine": "node --test engine/own-tests/*.test.mjs readers/own-tests/*.test.mjs checks/*.test.mjs",
+    "test:film": "python3 -m unittest film/test_film.py"
+  },
+  "devDependencies": { "playwright": "1.63.0" }
+}

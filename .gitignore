@@ -1,0 +1,17 @@
+node_modules/
+.next/
+dist/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+.env*
+!.env.example
+__pycache__/
+# Never in this repository: film, saved stats pages, real team data
+private/
+heldout/
+ref/
+*.mp4
+*.mov
+*.webm
+*.raw
