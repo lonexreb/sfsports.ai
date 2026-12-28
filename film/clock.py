@@ -6,6 +6,7 @@ the track stays blank.
 import numpy as np
 
 RESET = 45          # a clock that jumps up by more than this was reset for a new period
+AFTER, BEFORE = 30, 60  # readings looked at on each side of a jump. '7:28' can be misread as '1:28' for half a minute
 SHORTEST = 90       # a period that ran for fewer clock seconds than this is noise
 
 
@@ -18,8 +19,9 @@ def track(readings, tolerance=1.6):
     cuts = [0]
     for i in range(1, len(pts)):
         if pts[i][1] - pts[i - 1][1] <= RESET: continue
-        after, before = [v for _, v in pts[i:i + 6]], [v for _, v in pts[max(cuts[-1], i - 6):i]]
-        if np.median(after) - np.median(before) > RESET: cuts.append(i)
+        after, before = [v for _, v in pts[i:i + AFTER]], [v for _, v in pts[max(cuts[-1], i - BEFORE):i]]
+        # A real new period starts above nearly all that was just shown. A misread clock only comes back to where it was.
+        if np.median(after) - np.percentile(before, 80) > RESET: cuts.append(i)
     runs = [r for a, b in zip(cuts, cuts[1:] + [len(pts)]) if (r := longest(pts[a:b], tolerance)) and r[0][1] - r[-1][1] >= SHORTEST]
     stops = [r for r in runs if (r[-1][0] - r[0][0]) > 1.08 * (r[0][1] - r[-1][1])]
     return [(t, n, v) for n, r in enumerate(stops or runs, 1) for t, v in r]

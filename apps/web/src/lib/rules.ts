@@ -18,3 +18,5 @@ export function partsLeft(bytes: number, have: { n: number; bytes: number }[]): 
   const good = new Set(have.filter(p => p.bytes === partBytes(p.n, bytes)).map(p => p.n));
   return Array.from({ length: partsIn(bytes) }, (_, i) => i + 1).filter(n => !good.has(n));
 }
+
+export const MAX_PAGE = 4 * MB; // a saved stats page is about 1.3 MB, and hosts refuse bodies much over 4

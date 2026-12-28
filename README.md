@@ -8,7 +8,8 @@ After a basketball game, a coach opens one page that says what to fix, shows the
 |---|---|
 | `engine/` | Turns a play-by-play into possessions, 17 measures, fixes and next-game verdicts. Plain code, no AI. See `engine/MEASURES.md`. |
 | `readers/` | Reads one common kind of college stats page into the shared shapes. |
-| `film/` | Python. Reads the game clock on the picture and finds each play on film. |
+| `film/` | Python. Finds the game clock on the picture, reads it, and finds each play on film. |
+| `report/` | Turns a team's saved games into finished reports, and a play into its place on the film. |
 | `shapes/` | The data shapes everything shares. |
 | `games/` | Generates the invented seasons. |
 | `page/` | The clickable demo: one HTML file, no server. |
@@ -37,7 +38,8 @@ No licence is granted yet. All rights reserved.
 
 - **Privacy** is enforced in the database (`supabase/migrations`), not only in the pages. `apps/web/tests/privacy.test.ts` tries to break it as real signed-in users.
 - **Film** goes from the browser straight to storage in 16 MB parts. A dropped upload sends only the missing parts.
-- **Slow work** waits in the `jobs` table for a background worker. `film/worker.py` takes one job at a time and checks that each film arrived whole and can be read. Run more of them to go faster.
+- **Slow work** waits in the `jobs` table for a background worker. `film/worker.py` takes one job at a time. First it checks that a film arrived whole and can be read, which takes seconds. Then it finds the game clock on the picture and reads it through the film, which takes minutes. Run more of them to go faster, and give one `--kind read_film` so long jobs never hold up a new film.
+- **Reports** are made once, when a coach adds a saved stats page, and stored. Opening one only reads it. The page itself is not kept, only the plays.
 
 Run it on your own computer (needs Docker and Node 22):
 

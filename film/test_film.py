@@ -26,6 +26,11 @@ class Track(unittest.TestCase):
         r, truth = game(wrong={5.0: 159, 10.0: 120, 90.0: 3}); got = track(r)
         self.assertTrue(set(got) <= set(truth)); self.assertGreater(len(got), len(truth) - 6)
 
+    def test_a_long_misread_does_not_split_a_period(self):
+        r = [(float(i), 1200 - i) for i in range(500)] + [(500.0 + i, 700) for i in range(40)] + [(540.0 + i, 700 - i) for i in range(701)]
+        bad = [(t, v - 600 if 495 < t < 505 or 512 <= t < 534 else v) for t, v in r]
+        got = track(bad); self.assertEqual({p for _, p, _ in got}, {1}); self.assertGreater(len(got), len(r) - 40)
+
     def test_hidden_clock(self):
         r, _ = game(skip=set(map(float, range(5, 9)))); tr = track(r); first, last, how = moments(tr, 1, 153)
         self.assertEqual(how, 'between'); self.assertTrue(first <= 7 <= last)
