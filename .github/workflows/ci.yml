@@ -18,13 +18,14 @@ jobs:
       - run: npm run test:engine
   film:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.13", cache: pip, cache-dependency-path: film/requirements.txt }
       - run: pip install -r film/requirements.txt
-      - run: python -m unittest film/test_film.py
+      - run: sudo apt-get install -y -q ffmpeg > /dev/null
+      - run: npm run test:film
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -33,10 +34,10 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - uses: actions/setup-python@v5
-        with: { python-version: "3.13" }
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: film/requirements.txt }
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: pip install "moto[server]==5.2.7"
+      - run: pip install "moto[server]==5.2.7" -r film/requirements.txt
       - run: npx supabase start -x realtime,storage-api,imgproxy,studio,edge-runtime,logflare,vector,supavisor,postgres-meta
       - run: npm run dev:env -w apps/web
       - run: npm run build -w apps/web

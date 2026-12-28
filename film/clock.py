@@ -1,61 +1,36 @@
-"""Reads a seven-segment game clock drawn on the picture, then turns the readings into one clean track.
+"""Turns raw clock readings into one clean track: which period and which clock time was on screen at each film second.
 
-A reading is kept only when every segment is clearly on or off. The track then drops readings that a real clock
-could not show, so one bad digit cannot move a play. Where the clock is hidden, the track stays blank.
+One bad reading cannot move a play, because anything a real clock could not show is dropped. Where the clock is hidden,
+the track stays blank.
 """
 import numpy as np
 
-SEGMENTS = {'1111110': 0, '0110000': 1, '1101101': 2, '1111001': 3, '0110011': 4, '1011011': 5, '1011111': 6, '1110000': 7, '1110010': 7, '1111111': 8, '1111011': 9, '1110011': 9}
+RESET = 45          # a clock that jumps up by more than this was reset for a new period
+AFTER, BEFORE = 30, 60  # readings looked at on each side of a jump. '7:28' can be misread as '1:28' for half a minute
+SHORTEST = 90       # a period that ran for fewer clock seconds than this is noise
 
 
-def digit(img, x0, x1, y0, y1, on, off):
-    """One digit in the box, None if any segment is unclear, '' if the box is empty."""
-    w, h, mid = x1 - x0, y1 - y0, (y0 + y1) // 2
-    third, bar = w // 3, 4
-    def horizontal(y): return img[y:y + bar, x0 + third:x1 - third].mean(1).max()
-    def vertical(x, a, b): return img[a:b, x:x + 5].mean(0).max()
-    s = [horizontal(y0), vertical(x1 - 5, y0 + 5, mid - 3), vertical(x1 - 5, mid + 4, y1 - 5), horizontal(y1 - bar),
-         vertical(x0, mid + 4, y1 - 5), vertical(x0, y0 + 5, mid - 3), horizontal(mid - 2)]
-    if all(v < off for v in s): return ''
-    if any(off <= v <= on for v in s): return None
-    return SEGMENTS.get(''.join('1' if v > on else '0' for v in s))
+def track(readings, tolerance=1.6):
+    """readings: [(film second, clock seconds or None)]. Returns [(film second, period, clock seconds)].
 
-
-def read(img, box, on=165, off=120):
-    """Seconds left on the clock in one grey picture, or None. `box` holds the four digit places and the two dots."""
-    dots = [img[y - 1:y + 2, x - 1:x + 2].mean() for x, y in box['dots']]
-    if dots[1] < 150 or img[box['dark'][1]:box['dark'][3], box['dark'][0]:box['dark'][2]].mean() > 75: return None
-    d = [digit(img, *b, on, off) for b in box['digits']]
-    if d[0] == '': d[0] = 0
-    if d[3] == '' and dots[0] < 110:  # the last minute shows seconds and tenths, with one dot
-        return d[0] * 10 + d[1] if isinstance(d[0], int) and isinstance(d[1], int) and d[2] not in (None, '') else None
-    if dots[0] < 150: return None
-    if any(v is None or v == '' for v in d) or d[2] > 5: return None
-    return d[0] * 600 + d[1] * 60 + d[2] * 10 + d[3]
-
-
-def track(times, values, period_seconds, tolerance=1.6):
-    """Keeps the longest run of readings that a clock could show: it never goes up inside a period and never falls
-    faster than real time. A period starts where the clock returns to near its full time and stays there.
-    Returns [(film second, period, clock seconds)]."""
-    pts = [(t, v) for t, v in zip(times, values) if v is not None and v <= period_seconds]
-    # Split at the big jumps upwards that last: the clock is reset between periods.
-    cuts, low = [0], period_seconds
+    Warm-ups and half-time often have a countdown on the same clock. A game clock stops for whistles and a countdown does
+    not, so a run that never stopped is left out, unless no run stopped at all."""
+    pts = [(t, v) for t, v in readings if v is not None]
+    cuts = [0]
     for i in range(1, len(pts)):
-        after = [v for _, v in pts[i:i + 6]]
-        before = [v for _, v in pts[max(0, i - 6):i]]
-        if np.median(after) - np.median(before) > period_seconds * .3 and pts[i][1] - pts[i - 1][1] > period_seconds * .3: cuts.append(i)
-    out, period = [], 0
-    for a, b in zip(cuts, cuts[1:] + [len(pts)]):
-        part = pts[a:b]
-        if len(part) < period_seconds * .25: continue
-        period += 1
-        out += [(t, period, v) for t, v in longest(part, tolerance)]
-    return out
+        if pts[i][1] - pts[i - 1][1] <= RESET: continue
+        after, before = [v for _, v in pts[i:i + AFTER]], [v for _, v in pts[max(cuts[-1], i - BEFORE):i]]
+        # A real new period starts above nearly all that was just shown. A misread clock only comes back to where it was.
+        if np.median(after) - np.percentile(before, 80) > RESET: cuts.append(i)
+    runs = [r for a, b in zip(cuts, cuts[1:] + [len(pts)]) if (r := longest(pts[a:b], tolerance)) and r[0][1] - r[-1][1] >= SHORTEST]
+    stops = [r for r in runs if (r[-1][0] - r[0][0]) > 1.08 * (r[0][1] - r[-1][1])]
+    return [(t, n, v) for n, r in enumerate(stops or runs, 1) for t, v in r]
 
 
 def longest(pts, tolerance, window=400):
+    """The longest run of readings a clock could show: it never goes up, and never falls faster than real time."""
     n = len(pts)
+    if not n: return []
     best, back = [1] * n, [-1] * n
     for i in range(n):
         t, v = pts[i]

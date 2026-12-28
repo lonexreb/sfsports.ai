@@ -24,7 +24,7 @@ const admin: SB = createClient(URL_, SECRET, quiet), anon: SB = createClient(URL
 const run = randomUUID().slice(0, 8);
 const people: string[] = [], teams: string[] = [];
 
-const TABLES = ['teams', 'team_members', 'invites', 'games', 'films', 'jobs'];
+const TABLES = ['teams', 'team_members', 'invites', 'games', 'films', 'jobs', 'game_records', 'reports', 'film_clocks'];
 const NONE = '00000000-0000-4000-8000-000000000000';
 
 async function good<T>(q: PromiseLike<{ data: T; error: any }>): Promise<NonNullable<T>> {
@@ -89,14 +89,15 @@ test('signed out: no table can be read or changed', async () => {
   for (const t of TABLES) {
     await refused(anon.from(t).select('*'), DENIED, `read ${t}`);
     await refused(anon.from(t).insert({}), DENIED, `add ${t}`);
-    const col = t === 'team_members' ? 'team_id' : 'id', v = t === 'jobs' ? jobA : A;
+    const col = ['team_members', 'game_records', 'reports', 'film_clocks'].includes(t) ? 'team_id' : 'id', v = t === 'jobs' ? jobA : A;
     await refused(anon.from(t).update(t === 'jobs' ? { kind: 'x' } : { [col]: v }).eq(col, v), DENIED, `change ${t}`);
     await refused(anon.from(t).delete().eq(col, v), DENIED, `delete ${t}`);
   }
 });
 test('signed out: no function can be called', async () => {
   const calls: [string, object][] = [['create_team', { name: 'x' }], ['create_invite', { team: A }], ['accept_invite', { token: inviteA }], ['start_film', { film: filmA, upload: 'x' }],
-    ['finish_film', { film: filmA }], ['delete_film', { film: filmA }], ['claim_job', { kinds: ['read_film'] }], ['finish_job', { job: jobA, held: NONE }]];
+    ['finish_film', { film: filmA }], ['delete_film', { film: filmA }], ['claim_job', { kinds: ['read_film'] }], ['finish_job', { job: jobA, held: NONE }],
+    ['save_record', { game: NONE, source: 'x', record: {}, us: 1, them: 0 }], ['delete_record', { game: NONE }], ['save_reports', { team: A, version: 1, made: [] }]];
   for (const [f, args] of calls) await refused(anon.rpc(f, args), DENIED, f);
   assert.equal((await row('films', filmA)).status, 'uploaded');
 });
@@ -507,4 +508,26 @@ test('people: only the owner sees addresses, removes people and cancels invites;
   assert.deepEqual((await c.sb.from('teams').select('id').eq('id', T)).data, []);
   assert.equal((await v.sb.rpc('remove_member', { team: T, member: v.id })).error, null);
   assert.deepEqual((await v.sb.from('teams').select('id').eq('id', T)).data, []);
+});
+
+test('play-by-plays and reports: only the team reads them, only its coaches change them, and an old report never replaces a new one', async () => {
+  const g = await game(A), g2 = await game(A), rec = { record: { x: 1 }, us: 70, them: 60 }, src = `s-${randomUUID()}`;
+  for (const [who, sb] of [['stranger', stranger.sb], ['viewer', viewer.sb]] as const) await refused(sb.rpc('save_record', { game: g, source: src, ...rec }), DENIED, `${who} saves`);
+  const v1 = await good(owner.sb.rpc('save_record', { game: g, source: src, ...rec })) as number;
+  assert.deepEqual([(await row('games', g)).points_us, (await row('games', g)).points_them], [70, 60]);
+  assert.equal((await owner.sb.rpc('save_record', { game: g2, source: src, ...rec })).error?.code, '23505');
+  const v2 = await good(coach.sb.rpc('save_record', { game: g, source: src, ...rec })) as number; assert.ok(v2 > v1);
+  const save = (sb: SB, team: string, version: number, n: number) => sb.rpc('save_reports', { team, version, made: [{ game: g, report: { n } }] });
+  for (const sb of [stranger.sb, viewer.sb]) await refused(save(sb, A, v2, 9), DENIED, 'saves reports');
+  await good(save(coach.sb, A, v2, 2).then(r => ({ ...r, data: true }))); await good(save(owner.sb, A, v1, 1).then(r => ({ ...r, data: true })));
+  const seen = async (sb: SB, t: string) => (await good(sb.from(t).select('*').eq('game_id', g)) as any[]);
+  assert.equal((await seen(viewer.sb, 'reports'))[0].report.n, 2);
+  for (const t of ['reports', 'game_records']) { assert.equal((await seen(stranger.sb, t)).length, 0); assert.equal((await seen(viewer.sb, t)).length, 1); }
+  for (const t of ['reports', 'game_records']) await refused(owner.sb.from(t).update({ team_id: A }).eq('game_id', g), DENIED, `change ${t} directly`);
+  // A stranger's own team cannot hold a report for this game.
+  const theirs = await good(stranger.sb.rpc('create_team', { name: 'Theirs' })) as string; teams.push(theirs);
+  await stranger.sb.rpc('save_reports', { team: theirs, version: 99, made: [{ game: g, report: { n: 'stolen' } }] });
+  assert.equal((await seen(viewer.sb, 'reports'))[0].report.n, 2);
+  await refused(viewer.sb.rpc('delete_record', { game: g }), DENIED, 'viewer deletes'); await good(coach.sb.rpc('delete_record', { game: g }));
+  assert.equal((await seen(owner.sb, 'reports')).length, 0);
 });

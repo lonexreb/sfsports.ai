@@ -1,17 +1,18 @@
-"""Takes one waiting film at a time, checks it, and saves what it learned. Run many of these to go faster.
+"""Does the slow work on film, one job at a time, and saves what it learned. Run many of these to go faster.
+
+Two kinds of job: read_film checks a new film in a second or two. read_clock then finds the game clock on the picture and
+reads it through the whole film, which takes minutes. A film can be watched as soon as the first is done.
 
     python film/worker.py          keep working
     python film/worker.py --once   empty the queue, then stop
-
-It never downloads the whole film: ffprobe asks storage only for the bytes it needs.
+    python film/worker.py --kind read_film   only that kind, so long clock jobs never hold up a new film
 """
 import json, os, subprocess, sys, time, urllib.request
 import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
 
-KINDS = ['read_film']
-LEASE = 300
+LEASE = {'read_film': 300, 'read_clock': 3 * 3600}
 
 
 class Unusable(Exception):
@@ -52,6 +53,28 @@ def first_byte(url):
     with urllib.request.urlopen(urllib.request.Request(url, headers={'Range': 'bytes=0-0'}), timeout=30) as r: r.read(1)
 
 
+def compact(track):
+    """[(film second, period, clock)] as [[first second, last second, period, clock], ...]."""
+    out = []
+    for t, period, clock in track:
+        if out and out[-1][2:] == [period, clock]: out[-1][1] = round(t, 1)
+        else: out.append([round(t, 1), round(t, 1), period, clock])
+    return out
+
+
+def read_clock(film):
+    import scoreboard  # loads the text reader, which checking a film does not need
+    from clock import track
+    url = link(film, LEASE['read_clock'])
+    first_byte(url)
+    box = scoreboard.find(url)
+    return {'track': compact(track(scoreboard.readings(url, box))) if box else []}
+
+
+def link(film, seconds):
+    return store().generate_presigned_url('get_object', Params={'Bucket': setting('FILM_BUCKET'), 'Key': film['storage_key']}, ExpiresIn=seconds)
+
+
 def check(film):
     s3, where = store(), {'Bucket': setting('FILM_BUCKET'), 'Key': film['storage_key']}
     try: size = s3.head_object(**where)['ContentLength']
@@ -59,7 +82,7 @@ def check(film):
         if e.response['Error']['Code'] in ('404', 'NoSuchKey'): raise Unusable('The file did not arrive. Remove it and send it again.')
         raise
     if size != film['bytes']: raise Unusable('Only part of the file arrived. Remove it and send it again.')
-    url = s3.generate_presigned_url('get_object', Params=where, ExpiresIn=LEASE)
+    url = link(film, LEASE['read_film'])
     first_byte(url)
     out = subprocess.run(['ffprobe', '-v', 'error', '-protocol_whitelist', 'http,https,tcp,tls', '-show_streams', '-show_format', '-of', 'json', url], capture_output=True, text=True, timeout=120)
     if out.returncode:
@@ -68,28 +91,29 @@ def check(film):
     return facts(json.loads(out.stdout))
 
 
-def work_once():
+def work_once(kinds=('read_film', 'read_clock')):
     """Does one job. False when nothing is waiting."""
-    jobs = ask('rpc/claim_job', {'kinds': KINDS, 'lease_seconds': LEASE})
+    jobs = next((j for k in kinds if (j := ask('rpc/claim_job', {'kinds': [k], 'lease_seconds': LEASE[k]}))), None)  # quick jobs first
     if not jobs: return False
     job, answer = jobs[0], {}
     try:
         films = ask(f"films?id=eq.{job['film_id']}&select=storage_key,bytes", method='GET')
         if not films: return True  # removed while it waited; its job went with it
-        answer = {'facts': check(films[0])}
+        answer = {'facts': check(films[0]) if job['kind'] == 'read_film' else read_clock(films[0])}
     except Unusable as e: answer = {'problem': str(e), 'final': True}
     except Exception as e:  # the reason goes to the log; its text may hold a private link
         print(f"job {job['id']}: {type(e).__name__}", file=sys.stderr)
         answer = {'problem': 'Our side had a problem reading it.'}
     kept = ask('rpc/finish_job', {'job': job['id'], 'held': job['lease'], **answer})
-    print(f"job {job['id']}: {'ready' if 'facts' in answer else answer['problem']}{'' if kept else ' (another worker has it now)'}", flush=True)
+    print(f"{job['kind']} {job['id']}: {'done' if 'facts' in answer else answer['problem']}{'' if kept else ' (another worker has it now)'}", flush=True)
     return True
 
 
 if __name__ == '__main__':
     once = '--once' in sys.argv
+    kinds = [sys.argv[sys.argv.index('--kind') + 1]] if '--kind' in sys.argv else list(LEASE)
     while True:
-        try: busy = work_once()
+        try: busy = work_once(kinds)
         except OSError as e:  # the database cannot be reached
             if once: raise
             print(f'waiting: {type(e).__name__}', file=sys.stderr); busy = False

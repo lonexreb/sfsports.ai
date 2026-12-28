@@ -5,7 +5,33 @@ export type Database = {
   
   "public": {
           Tables: {
-            "films": {
+            "film_clocks": {
+                  Row: {
+                    "film_id": string,"made_at": string,"team_id": string,"track": NonNullable<Json>
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "film_id": string,"made_at"?: string,"team_id": string,"track": NonNullable<Json>
+                  }
+                  Update: {
+                    "film_id"?: string,"made_at"?: string,"team_id"?: string,"track"?: NonNullable<Json>
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "film_clocks_film_id_fkey"
+      columns: ["film_id"]
+isOneToOne: true
+      referencedRelation: "films"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "film_clocks_team_id_fkey"
+      columns: ["team_id"]
+isOneToOne: false
+      referencedRelation: "teams"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"films": {
                   Row: {
                     "added_by": string | null,"bytes": number,"codec": string | null,"created_at": string,"file_name": string,"game_id": string,"height": number | null,"id": string,"mime": string,"problem": string | null,"seconds": number | null,"status": Database["public"]['Enums']["film_status"],"storage_key": string | null,"team_id": string,"upload_id": string | null,"width": number | null
                   }
@@ -19,6 +45,26 @@ export type Database = {
                   Relationships: [
                     {
       foreignKeyName: "films_game_id_team_id_fkey"
+      columns: ["game_id","team_id"]
+isOneToOne: false
+      referencedRelation: "games"
+      referencedColumns: ["id","team_id"]
+    }
+                  ]
+                },"game_records": {
+                  Row: {
+                    "added_by": string | null,"created_at": string,"game_id": string,"record": NonNullable<Json>,"source_key": string,"team_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "added_by"?: string | null,"created_at"?: string,"game_id": string,"record": NonNullable<Json>,"source_key": string,"team_id": string
+                  }
+                  Update: {
+                    "added_by"?: string | null,"created_at"?: string,"game_id"?: string,"record"?: NonNullable<Json>,"source_key"?: string,"team_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "game_records_game_id_team_id_fkey"
       columns: ["game_id","team_id"]
 isOneToOne: false
       referencedRelation: "games"
@@ -85,6 +131,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"reports": {
+                  Row: {
+                    "from_version": number,"game_id": string,"made_at": string,"report": NonNullable<Json>,"team_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "from_version": number,"game_id": string,"made_at"?: string,"report": NonNullable<Json>,"team_id": string
+                  }
+                  Update: {
+                    "from_version"?: number,"game_id"?: string,"made_at"?: string,"report"?: NonNullable<Json>,"team_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "reports_game_id_fkey"
+      columns: ["game_id"]
+isOneToOne: true
+      referencedRelation: "game_records"
+      referencedColumns: ["game_id"]
+    },{
+      foreignKeyName: "reports_team_id_fkey"
+      columns: ["team_id"]
+isOneToOne: false
+      referencedRelation: "teams"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"team_members": {
                   Row: {
                     "joined_at": string,"role": Database["public"]['Enums']["team_role"],"team_id": string,"user_id": string
@@ -107,14 +179,14 @@ isOneToOne: false
                   ]
                 },"teams": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"id": string,"name": string,"squad": string
+                    "created_at": string,"created_by": string | null,"id": string,"name": string,"records_version": number,"squad": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"name": string,"squad"?: string
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"name": string,"records_version"?: number,"squad"?: string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"name"?: string,"squad"?: string
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"name"?: string,"records_version"?: number,"squad"?: string
                   }
                   Relationships: [
                     
@@ -145,6 +217,9 @@ isOneToOne: false
 "delete_film":
 { Args: { "film": string }; Returns: undefined
                            },
+"delete_record":
+{ Args: { "game": string }; Returns: number
+                           },
 "finish_film":
 { Args: { "film": string }; Returns: undefined
                            },
@@ -153,6 +228,12 @@ isOneToOne: false
                            },
 "remove_member":
 { Args: { "member": string,"team": string }; Returns: undefined
+                           },
+"save_record":
+{ Args: { "game": string,"record": Json,"source": string,"them": number,"us": number }; Returns: number
+                           },
+"save_reports":
+{ Args: { "made": Json,"team": string,"version": number }; Returns: undefined
                            },
 "start_film":
 { Args: { "film": string,"upload": string }; Returns: undefined
