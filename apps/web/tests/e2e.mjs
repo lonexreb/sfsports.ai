@@ -1,5 +1,5 @@
-// The whole path in a real browser, against the local database, mailbox and storage stand-in.
-// Needs: npm run db:start, npm run dev:env, npm run dev:storage, npm run build, npm start.
+// The whole path in a real browser, against the local database, mailbox and film storage.
+// Needs: npm run db:start, then in apps/web: npm run dev:env, npm run build, npm start.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -9,12 +9,9 @@ import path from 'node:path';
 import { chromium } from 'playwright';
 import { page as madeUpPage } from '../../../readers/own-tests/made-up-page.mjs';
 
-const SITE = process.env.SITE ?? 'http://127.0.0.1:3000', MAIL = 'http://127.0.0.1:54324', STORE = 'http://127.0.0.1:5005', SHOTS = process.env.SHOTS;
+const SITE = process.env.SITE ?? 'http://127.0.0.1:3000', MAIL = 'http://127.0.0.1:54324', STORE = 'http://127.0.0.1:54321/storage/v1/s3', SHOTS = process.env.SHOTS;
 const run = Date.now(), MB = 1024 * 1024;
 const ok = m => console.log('ok  ', m);
-
-await fetch(`${STORE}/film`, { method: 'PUT' });
-await fetch(`${STORE}/film?cors`, { method: 'PUT', body: '<CORSConfiguration><CORSRule><AllowedOrigin>*</AllowedOrigin><AllowedMethod>PUT</AllowedMethod><AllowedMethod>GET</AllowedMethod><AllowedHeader>*</AllowedHeader></CORSRule></CORSConfiguration>' });
 
 const dir = await mkdtemp(path.join(tmpdir(), 'film-')), file = path.join(dir, 'game.mp4'), other = path.join(dir, 'other.mp4');
 // A real two-minute video, made up to size with a block that players skip.

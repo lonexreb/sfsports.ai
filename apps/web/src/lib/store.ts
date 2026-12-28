@@ -11,6 +11,7 @@ const address = (key: string, query: Record<string, string> = {}) => {
 };
 
 export class GoneError extends Error {}
+export class SlowError extends Error {}
 
 async function call(method: string, url: URL, init: RequestInit = {}) {
   const res = await client().fetch(url, { ...init, method });
@@ -18,6 +19,7 @@ async function call(method: string, url: URL, init: RequestInit = {}) {
   // Storage can answer 200 and still report an error in the body when it joins the parts.
   if (res.ok && !body.includes('<Error>')) return body;
   if (body.includes('NoSuchUpload')) throw new GoneError('That upload no longer exists');
+  if (res.status === 504) throw new SlowError('Storage is still working on it');
   throw new Error(`Film storage answered ${res.status} to ${method}: ${tag(body, 'Code') ?? 'no reason given'}`);
 }
 

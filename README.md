@@ -41,19 +41,21 @@ No licence is granted yet. All rights reserved.
 - **Slow work** waits in the `jobs` table for a background worker. `film/worker.py` takes one job at a time. First it checks that a film arrived whole and can be read, which takes seconds. Then it finds the game clock on the picture and reads it through the film, which takes minutes. Run more of them to go faster, and give one `--kind read_film` so long jobs never hold up a new film.
 - **Reports** are made once, when a coach adds a saved stats page, and stored. Opening one only reads it. The page itself is not kept, only the plays.
 
-Run it on your own computer (needs Docker and Node 22):
+### Run it on your own computer
+
+Install two things first: [Docker Desktop](https://docs.docker.com/get-started/get-docker/) and [Node 22](https://nodejs.org) or newer. Open Docker Desktop once, then:
 
 ```
-npm ci
-pip install "moto[server]==5.2.7"   # stands in for film storage
-npm run db:start
-npm run dev:env -w apps/web
-npm run dev:storage -w apps/web     # in its own window
-npm run worker                      # in its own window, after pip install -r film/requirements.txt; needs ffmpeg
-npm run build -w apps/web && npm start -w apps/web
+npm start
 ```
 
-Open http://127.0.0.1:3000. Sign-in codes arrive at http://127.0.0.1:54324. Tests: `npm test -w apps/web` and `npm run test:e2e -w apps/web`.
+That starts the database, sign-in, film storage, two film workers and the app, and opens http://127.0.0.1:3000. The first time downloads about 2 GB. Sign in with any email address: nothing is really sent, and the code appears in the window where you ran `npm start`. Press Ctrl-C to stop. Teams, games and film stay on your computer, inside Docker, until you run `npx supabase stop --no-backup`, which deletes them.
+
+Film can be up to 20 GB, and needs about twice its size free in Docker while it is being sent.
+
+### Work on it
+
+`npm start` builds the app once. To see changes as you make them, use `npm run db:start`, `npm run dev:env -w apps/web` and `npm run dev -w apps/web`. To run the film worker without Docker: `pip install -r film/requirements.txt`, install ffmpeg, then `npm run worker`. Tests need the app and database running: `npm test -w apps/web`, `npm run test:worker` and `npm run test:e2e -w apps/web`. Turn the workers in Docker off first (`docker stop sfsports-read-film sfsports-read-clock`), or they take the tests' jobs.
 
 Before going live: turn on email confirmation in the hosted project as in `supabase/config.jsonc`, set the site's address there, and either use the code email template or set `SIGN_IN_BY=link`.
 

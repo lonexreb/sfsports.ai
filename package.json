@@ -6,10 +6,11 @@
     "node": ">=22"
   },
   "scripts": {
+    "start": "node scripts/local.mjs",
     "build:demo": "node games/league.mjs && node page/build.mjs && SF_APP=1 node page/build.mjs",
     "test:engine": "node --test engine/own-tests/*.test.mjs readers/own-tests/*.test.mjs checks/*.test.mjs report/*.test.mjs",
     "test:film": "cd film && python3 -m unittest test_film test_scoreboard",
-    "db:start": "supabase start",
+    "db:start": "supabase start -x realtime,imgproxy,studio,edge-runtime,logflare,vector,supavisor,postgres-meta",
     "worker": "set -a && . film/.env.local && set +a && python3 film/worker.py",
     "test:worker": "set -a && . film/.env.local && set +a && cd film && python3 -m unittest test_worker.py"
   },
