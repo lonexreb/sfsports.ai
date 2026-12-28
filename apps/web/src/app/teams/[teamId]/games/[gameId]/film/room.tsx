@@ -29,10 +29,11 @@ export function FilmRoom({ src, plays: official, clips: placed, note: why, teams
     v.currentTime = clips[id]!.start; void v.play().catch(() => {});
     list.current?.querySelector(`[data-play="${id}"]`)?.scrollIntoView({ block: 'nearest' });
   }
-  // From the play being watched, or from wherever the film is.
+  // From the play being watched, even if the choices now hide it, or from wherever the film is.
   function step(by: 1 | -1) {
-    const t = video.current!.currentTime, i = ready.findIndex(p => p.id === now.current);
-    const to = i >= 0 ? ready[i + by] : by > 0 ? ready.find(p => clips[p.id]!.start > t) : ready.findLast(p => clips[p.id]!.start < t - 1);
+    const t = video.current!.currentTime, i = plays.findIndex(p => p.id === now.current), can = new Set(ready);
+    const to = i < 0 ? by > 0 ? ready.find(p => clips[p.id]!.start >= t) : ready.findLast(p => clips[p.id]!.start < t - 1)
+      : by > 0 ? plays.slice(i + 1).find(p => can.has(p)) : plays.slice(0, i).findLast(p => can.has(p));
     if (to) watch(to.id);
     return !!to;
   }

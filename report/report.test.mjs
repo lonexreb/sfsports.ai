@@ -78,6 +78,9 @@ test('the film room lists every play once, in order, and finds it by kind, team 
     const n = (kind, whose) => plays.filter(p => p.in.some(([k, w]) => k === kind && w === whose)).length, real = (team, f) => worth.filter(e => e.team === team && f(e)).length;
     assert.equal(n('made', 'us'), real(game.us, e => e.type === 'shot' && e.made)); assert.equal(n('three', 'them'), real(game.opp, e => e.kind === 'three'));
     assert.equal(n('steal', 'us'), real(game.opp, e => e.type === 'turnover' && e.steal)); assert.equal(n('assist', 'them'), real(game.opp, e => e.type === 'shot' && e.assist));
+    const who = kind => plays.flatMap(p => p.in.filter(([k]) => k === kind).map(([, w, no]) => [p.id, w, no])), side = (team, flip) => (team === game.us) !== flip ? 'us' : 'them';
+    assert.deepEqual(who('assist'), worth.filter(e => e.type === 'shot' && e.assist).map(e => [e.id, side(e.team, false), e.assist]));
+    assert.deepEqual(who('steal'), worth.filter(e => e.type === 'turnover' && e.steal).map(e => [e.id, side(e.team, true), e.steal]));
     assert.doesNotMatch(JSON.stringify(plays), /undefined|NaN/);
   }
   const r = saved(league[0])[0], first = r.record.game.events.find(e => e.type === 'shot');
