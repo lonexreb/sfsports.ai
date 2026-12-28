@@ -1,15 +1,18 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { sendFilm, UploadError } from '@/lib/upload';
 
 type Row = { id: string; file_name: string; bytes: number; status: 'uploading' | 'uploaded' | 'processing' | 'ready' | 'failed'; problem: string | null };
+const never = () => () => {};
 type Now = { part: number; note?: string } | null; // part: how much has arrived, from 0 to 1
 
 export function Film({ gameId, film, canEdit }: { gameId: string; film: Row | null; canEdit: boolean }) {
   const router = useRouter(), stop = useRef<AbortController | null>(null);
   const [now, setNow] = useState<Now>(null), [error, setError] = useState(''), [removing, setRemoving] = useState(false);
   const sending = now !== null;
+  // A file chosen before the page's code has loaded would be lost, so the button waits for it.
+  const live = useSyncExternalStore(never, () => true, () => false);
 
   // Leaving stops the upload, so the browser asks first. The parts already sent are kept.
   useEffect(() => {
@@ -45,7 +48,7 @@ export function Film({ gameId, film, canEdit }: { gameId: string; film: Row | nu
     router.refresh();
   }
 
-  const pick = (label: string) => <span className="btn main file">{label}<input type="file" accept="video/*" aria-label={label} onChange={e => { void send(e.target.files?.[0]); e.target.value = ''; }} /></span>;
+  const pick = (label: string) => <span className="btn main file">{label}<input type="file" accept="video/*" aria-label={label} disabled={!live} onChange={e => { void send(e.target.files?.[0]); e.target.value = ''; }} /></span>;
   const oops = error && <p className="bad" role="alert">{error}</p>;
 
   if (now) return <div className="stack"><p role="status">{now.note ?? 'Sending your film. Keep this page open.'}</p>
