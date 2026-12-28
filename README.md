@@ -50,13 +50,13 @@ Install two things first: [Docker Desktop](https://docs.docker.com/get-started/g
 npm start
 ```
 
-That starts the database, sign-in, film storage, two film workers and the app, and opens http://127.0.0.1:3000. The first time downloads about 2 GB. Sign in with any email address: nothing is really sent, and the code appears in the window where you ran `npm start`. Press Ctrl-C to stop. Teams, games and film stay on your computer, inside Docker, until you run `npx supabase stop --no-backup`, which deletes them.
+That starts the database, sign-in, film storage, two film workers and the app, and opens http://127.0.0.1:3000, or the next free address if another program has that one. The first time downloads about 2 GB. Sign in with any email address: nothing is really sent, and the code appears in the window where you ran `npm start`. Press Ctrl-C to stop. Teams, games and film stay on your computer, inside Docker, until you run `npx supabase stop --no-backup`, which deletes them.
 
 Film can be up to 20 GB, and needs about twice its size free in Docker while it is being sent.
 
 ### Work on it
 
-`npm start` builds the app once. To see changes as you make them, use `npm run db:start`, `npm run dev:env -w apps/web` and `npm run dev -w apps/web`. To run the film worker without Docker: `pip install -r film/requirements.txt`, install ffmpeg, then `npm run worker`. Tests need the app and database running: `npm test -w apps/web`, `npm run test:worker` and `npm run test:e2e -w apps/web`. Turn the workers in Docker off first (`docker stop sfsports-read-film sfsports-read-clock`), or they take the tests' jobs.
+`npm start` builds the app once. To see changes as you make them, use `npm run db:start`, `npm run dev:env -w apps/web` and `npm run dev -w apps/web`. To run the film worker without Docker: `pip install -r film/requirements.txt`, install ffmpeg, then `npm run worker`. Tests need the app and database running (with `SITE` set to the address it printed, if that is not port 3000): `npm test -w apps/web`, `npm run test:worker` and `npm run test:e2e -w apps/web`. Turn the workers in Docker off first (`docker stop sfsports-read-film sfsports-read-clock`), or they take the tests' jobs.
 
 Before going live: turn on email confirmation in the hosted project as in `supabase/config.jsonc`, set the site's address there, and either use the code email template or set `SIGN_IN_BY=link`.
 
