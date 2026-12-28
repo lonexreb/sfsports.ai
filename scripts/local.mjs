@@ -57,7 +57,8 @@ async function mail() { try { return (await (await fetch(`${MAIL}/api/v1/message
 while (!stopping) {
   for (const m of (await mail()).filter(m => !seen.has(m.ID))) {
     try {
-      const { Text = '' } = await (await fetch(`${MAIL}/api/v1/message/${m.ID}`)).json(), code = Text.match(/\b\d{6}\b/)?.[0];
+      const res = await fetch(`${MAIL}/api/v1/message/${m.ID}`); if (!res.ok) continue;
+      const { Text = '' } = await res.json(), code = Text.match(/\b\d{6}\b/)?.[0];
       if (code) console.log(`Sign-in code for ${m.To[0].Address}: ${code}`);
       seen.add(m.ID);
     } catch { /* the mailbox did not answer: this one is read again in a second */ }
