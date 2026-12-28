@@ -217,6 +217,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"tags": {
+                  Row: {
+                    "added_by": string | null,"at": number,"created_at": string,"film_bytes": number,"game_id": string,"id": string,"kind": string,"made": boolean | null,"player": string | null,"team_id": string,"whose": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "added_by"?: string | null,"at": number,"created_at"?: string,"film_bytes": number,"game_id": string,"id": string,"kind": string,"made"?: boolean | null,"player"?: string | null,"team_id": string,"whose": string
+                  }
+                  Update: {
+                    "added_by"?: string | null,"at"?: number,"created_at"?: string,"film_bytes"?: number,"game_id"?: string,"id"?: string,"kind"?: string,"made"?: boolean | null,"player"?: string | null,"team_id"?: string,"whose"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "tags_game_id_team_id_fkey"
+      columns: ["game_id","team_id"]
+isOneToOne: false
+      referencedRelation: "games"
+      referencedColumns: ["id","team_id"]
+    }
+                  ]
                 },"team_members": {
                   Row: {
                     "joined_at": string,"role": Database["public"]['Enums']["team_role"],"team_id": string,"user_id": string

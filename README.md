@@ -42,6 +42,7 @@ No licence is granted yet. All rights reserved.
 - **Slow work** waits in the `jobs` table for a background worker. `film/worker.py` takes one job at a time. First it checks that a film arrived whole and can be read, which takes seconds. Then it finds the game clock on the picture and reads it through the film, which takes minutes. Run more of them to go faster, and give one `--kind read_film` so long jobs never hold up a new film.
 - **Reports** are made once, when a coach adds a saved stats page, and stored. Opening one only reads it. The page itself is not kept, only the plays.
 - **The film room** is one page for one game: the film, every play from the official record beside it, filters, slow motion and keys. Its list is counted when the page opens, with accepted corrections in it. It works with film alone.
+- **Tags** are plays a coach marks by hand in the film room, for games with no stats page. Their totals are counted apart and never mixed with the official record. A tag keeps which film it was made on.
 - **What coaches say** is kept beside the official record, never in it (`report/edits.mjs`). A play marked wrong still counts until a coach accepts it, and a picked fix is judged in every later report. Each of these changes makes the reports again from that game on.
 
 ### Run it on your own computer
