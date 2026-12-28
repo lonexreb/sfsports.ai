@@ -1,7 +1,7 @@
 // npm start: the whole app on your own computer. Needs Node 22 and Docker, nothing else. Ctrl-C stops all of it and keeps your data.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { connect } from 'node:net';
+import { connect, createServer } from 'node:net';
 import path from 'node:path';
 
 const root = path.join(import.meta.dirname, '..'), MAIL = 'http://127.0.0.1:54324', IMAGE = 'sfsports-film';
@@ -15,9 +15,17 @@ const answers = url => fetch(url).then(() => true, () => false);
 if (Number(process.versions.node.split('.')[0]) < 22) fail(`This needs Node 22 or newer, and you have ${process.versions.node}. Get it from https://nodejs.org`);
 if (!works('docker', ['--version'])) fail('This needs Docker. Get Docker Desktop from https://docs.docker.com/get-started/get-docker/, open it once, then run npm start again.');
 if (!works('docker', ['info'])) fail('Docker is installed but not running. Open Docker Desktop, wait until it says it is running, then run npm start again.');
-if (WORKERS.some(w => execFileSync('docker', ['ps', '-q', '--filter', `name=^${w.name}$`]).length)) fail('The app is already running. Stop it with Ctrl-C in the window where you started it. If that window is gone, run: docker rm -f sfsports-read-film sfsports-read-clock');
-// 3000 is a popular address. When another program has it, take the next free one. Asking both names finds programs on either kind of address.
-const taken = port => Promise.all(['127.0.0.1', '::1'].map(host => new Promise(r => { const s = connect({ port, host }, () => { s.destroy(); r(true); }).on('error', () => r(false)); }))).then(x => x.includes(true));
+const holds = (port, host) => new Promise(r => { const s = createServer().once('error', () => r(null)).listen({ port, host }, () => r(s)); });
+const answersAt = (port, host) => new Promise(r => { const s = connect({ port, host }, () => { s.destroy(); r(true); }).on('error', () => r(false)); });
+// Two of these would share one database, and stopping one would stop the other. Holding this address marks the app as running, and it is let go even after a crash.
+if (!await holds(54399, '127.0.0.1')) fail('The app is already running. Stop it with Ctrl-C in the window where you started it, then run npm start again.');
+// 3000 is a popular address. When another program has it, take the next free one. On a Mac, holding an address can work although a program answers there, so ask that too.
+async function taken(port) {
+  if (await answersAt(port, '127.0.0.1') || await answersAt(port, '::1')) return true;
+  const mine = await holds(port, '127.0.0.1');
+  if (mine) await new Promise(r => mine.close(r));
+  return !mine;
+}
 let port = 3000;
 while (await taken(port)) if (++port > 3020) fail('Every address from 3000 to 3020 is taken. Stop one of the programs using them, then run npm start again.');
 const WEB = `http://127.0.0.1:${port}`;

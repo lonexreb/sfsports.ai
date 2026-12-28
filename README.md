@@ -56,7 +56,7 @@ Film can be up to 20 GB, and needs about twice its size free in Docker while it 
 
 ### Work on it
 
-`npm start` builds the app once. To see changes as you make them, use `npm run db:start`, `npm run dev:env -w apps/web` and `npm run dev -w apps/web`. To run the film worker without Docker: `pip install -r film/requirements.txt`, install ffmpeg, then `npm run worker`. Tests need the app and database running: `npm test -w apps/web`, `npm run test:worker` and `npm run test:e2e -w apps/web`. Turn the workers in Docker off first (`docker stop sfsports-read-film sfsports-read-clock`), or they take the tests' jobs.
+`npm start` builds the app once. To see changes as you make them, use `npm run db:start`, `npm run dev:env -w apps/web` and `npm run dev -w apps/web`. To run the film worker without Docker: `pip install -r film/requirements.txt`, install ffmpeg, then `npm run worker`. Tests need the app and database running (with `SITE` set to the address it printed, if that is not port 3000): `npm test -w apps/web`, `npm run test:worker` and `npm run test:e2e -w apps/web`. Turn the workers in Docker off first (`docker stop sfsports-read-film sfsports-read-clock`), or they take the tests' jobs.
 
 Before going live: turn on email confirmation in the hosted project as in `supabase/config.jsonc`, set the site's address there, and either use the code email template or set `SIGN_IN_BY=link`.
 
