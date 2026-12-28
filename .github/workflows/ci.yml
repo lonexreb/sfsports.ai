@@ -48,6 +48,10 @@ jobs:
           for i in $(seq 60); do curl -sf -o /dev/null http://127.0.0.1:3000 && curl -s -o /dev/null http://127.0.0.1:5005 && exit 0; sleep 1; done
           cat web.log storage.log; exit 1
       - run: npm test -w apps/web
+      - name: Film worker
+        run: |
+          sudo apt-get install -y -q ffmpeg > /dev/null
+          npm run test:worker
       - run: npm run test:e2e -w apps/web
       - if: failure()
         run: cat web.log storage.log

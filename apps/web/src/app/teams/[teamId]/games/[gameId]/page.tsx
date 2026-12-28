@@ -11,7 +11,7 @@ export default async function Game({ params }: { params: Promise<{ teamId: strin
   if (!isId(teamId) || !isId(gameId)) notFound();
   const sb = await db();
   const [game, mine] = await Promise.all([
-    sb.from('games').select('opponent, played_on, at_home, points_us, points_them, teams(name), films(id, file_name, bytes, status, problem)').eq('id', gameId).eq('team_id', teamId).maybeSingle(),
+    sb.from('games').select('opponent, played_on, at_home, points_us, points_them, teams(name), films(id, file_name, bytes, status, problem, seconds, codec)').eq('id', gameId).eq('team_id', teamId).maybeSingle(),
     sb.from('team_members').select('role').eq('team_id', teamId).eq('user_id', me.id).maybeSingle(),
   ]);
   if (game.error) throw new Error(game.error.message);
