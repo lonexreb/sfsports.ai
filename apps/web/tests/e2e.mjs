@@ -1,6 +1,7 @@
 // The whole path in a real browser, against the local database, mailbox and storage stand-in.
 // Needs: npm run db:start, npm run dev:env, npm run dev:storage, npm run build, npm start.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -15,7 +16,11 @@ await fetch(`${STORE}/film`, { method: 'PUT' });
 await fetch(`${STORE}/film?cors`, { method: 'PUT', body: '<CORSConfiguration><CORSRule><AllowedOrigin>*</AllowedOrigin><AllowedMethod>PUT</AllowedMethod><AllowedMethod>GET</AllowedMethod><AllowedHeader>*</AllowedHeader></CORSRule></CORSConfiguration>' });
 
 const dir = await mkdtemp(path.join(tmpdir(), 'film-')), file = path.join(dir, 'game.mp4'), other = path.join(dir, 'other.mp4');
-await writeFile(file, randomBytes(100 * MB + 12345)); await writeFile(other, randomBytes(1000));
+// A real two-minute video, made up to size with a block that players skip.
+execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc=s=320x180:r=5:d=120', '-pix_fmt', 'yuv420p', file]);
+{ const { readFile } = await import('node:fs/promises'), video = await readFile(file), rest = 100 * MB + 12345 - video.length, head = Buffer.alloc(8);
+  head.writeUInt32BE(rest); head.write('free', 4); await writeFile(file, Buffer.concat([video, head, randomBytes(rest - 8)])); }
+await writeFile(other, randomBytes(1000));
 const browser = await chromium.launch();
 const open = async () => { const c = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 }); c.setDefaultTimeout(15_000); const p = await c.newPage(); p.errors = []; p.on('pageerror', e => p.errors.push(e.message)); return p; };
 const shot = (p, n) => SHOTS && p.screenshot({ path: `${SHOTS}/${n}.png`, fullPage: true });
@@ -73,6 +78,9 @@ try {
   const play = SITE + await coach.locator('video').getAttribute('src');
   const back = await coach.request.get(play), { readFile } = await import('node:fs/promises');
   assert.ok((await back.body()).equals(await readFile(file))); ok('the stored film is byte for byte the same');
+  await coach.getByText('We are checking that it can be read').waitFor();
+  execFileSync('npm', ['run', 'worker', '--', '--once'], { cwd: new URL('../../..', import.meta.url), stdio: 'pipe' });
+  await coach.getByText('game.mp4, 2 min').waitFor(); ok('the worker checks the film and the open page shows it');
   await shot(coach, 'game-film');
 
   // Another person, on no team.
