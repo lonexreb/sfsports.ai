@@ -64,9 +64,10 @@ jobs:
         with: { node-version: 22, cache: npm }
       - name: npm start brings everything up, and stops cleanly
         run: |
-          npm start > local.log 2>&1 & pid=$!
+          python3 -m http.server 3000 --bind 127.0.0.1 > /dev/null 2>&1 & # another program has the usual address
+          sleep 1; npm start > local.log 2>&1 & pid=$!
           for i in $(seq 120); do grep -q '^Ready' local.log && break; kill -0 $pid || break; sleep 5; done
           cat local.log; grep -q '^Ready' local.log
-          curl -sf http://127.0.0.1:3000/sign-in > /dev/null
+          curl -sf http://127.0.0.1:3001/sign-in > /dev/null
           test "$(docker ps -q --filter name=sfsports-read | wc -l)" = 2
           pkill -INT -f scripts/local.mjs; for i in $(seq 60); do test -z "$(docker ps -q)" && exit 0; sleep 1; done; docker ps; exit 1

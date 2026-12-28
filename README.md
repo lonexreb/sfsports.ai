@@ -50,7 +50,7 @@ Install two things first: [Docker Desktop](https://docs.docker.com/get-started/g
 npm start
 ```
 
-That starts the database, sign-in, film storage, two film workers and the app, and opens http://127.0.0.1:3000. The first time downloads about 2 GB. Sign in with any email address: nothing is really sent, and the code appears in the window where you ran `npm start`. Press Ctrl-C to stop. Teams, games and film stay on your computer, inside Docker, until you run `npx supabase stop --no-backup`, which deletes them.
+That starts the database, sign-in, film storage, two film workers and the app, and opens http://127.0.0.1:3000, or the next free address if another program has that one. The first time downloads about 2 GB. Sign in with any email address: nothing is really sent, and the code appears in the window where you ran `npm start`. Press Ctrl-C to stop. Teams, games and film stay on your computer, inside Docker, until you run `npx supabase stop --no-backup`, which deletes them.
 
 Film can be up to 20 GB, and needs about twice its size free in Docker while it is being sent.
 
