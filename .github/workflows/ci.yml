@@ -25,3 +25,29 @@ jobs:
         with: { python-version: "3.13", cache: pip, cache-dependency-path: film/requirements.txt }
       - run: pip install -r film/requirements.txt
       - run: python -m unittest film/test_film.py
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: pip install "moto[server]==5.2.7"
+      - run: npx supabase start -x realtime,storage-api,imgproxy,studio,edge-runtime,logflare,vector,supavisor,postgres-meta
+      - run: npm run dev:env -w apps/web
+      - run: npm run build -w apps/web
+      - run: npm run typecheck -w apps/web
+      - name: Start the app and the storage stand-in
+        run: |
+          npm run dev:storage -w apps/web > storage.log 2>&1 &
+          npm start -w apps/web > web.log 2>&1 &
+          for i in $(seq 60); do curl -sf -o /dev/null http://127.0.0.1:3000 && curl -s -o /dev/null http://127.0.0.1:5005 && exit 0; sleep 1; done
+          cat web.log storage.log; exit 1
+      - run: npm test -w apps/web
+      - run: npm run test:e2e -w apps/web
+      - if: failure()
+        run: cat web.log storage.log
