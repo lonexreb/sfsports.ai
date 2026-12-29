@@ -5,7 +5,27 @@ export type Database = {
   
   "public": {
           Tables: {
-            "corrections": {
+            "asks": {
+                  Row: {
+                    "answer": Json | null,"asked_by": string | null,"cost": number,"created_at": string,"game_id": string,"id": string,"model": string,"plays_key": string | null,"question": string,"team_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "answer"?: Json | null,"asked_by"?: string | null,"cost": number,"created_at"?: string,"game_id": string,"id"?: string,"model": string,"plays_key"?: string | null,"question": string,"team_id": string
+                  }
+                  Update: {
+                    "answer"?: Json | null,"asked_by"?: string | null,"cost"?: number,"created_at"?: string,"game_id"?: string,"id"?: string,"model"?: string,"plays_key"?: string | null,"question"?: string,"team_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "asks_game_id_team_id_fkey"
+      columns: ["game_id","team_id"]
+isOneToOne: false
+      referencedRelation: "games"
+      referencedColumns: ["id","team_id"]
+    }
+                  ]
+                },"corrections": {
                   Row: {
                     "accepted": boolean,"created_at": string,"event_id": string,"field": string,"game_id": string,"id": string,"said_by": string | null,"team_id": string,"to_value": NonNullable<Json>,"words": string
                   }
@@ -326,6 +346,9 @@ isOneToOne: false
 "delete_record":
 { Args: { "game": string }; Returns: number
                            },
+"finish_ask":
+{ Args: { "answer": Json,"ask": string,"plays_key": string,"spent": number }; Returns: undefined
+                           },
 "finish_film":
 { Args: { "film": string }; Returns: undefined
                            },
@@ -343,6 +366,9 @@ isOneToOne: false
                            },
 "save_reports":
 { Args: { "made": Json,"team": string,"version": number }; Returns: undefined
+                           },
+"start_ask":
+{ Args: { "game": string,"hold": number,"model": string,"month_limit": number,"question": string }; Returns: string
                            },
 "start_film":
 { Args: { "film": string,"upload": string }; Returns: undefined

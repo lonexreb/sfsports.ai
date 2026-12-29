@@ -146,6 +146,17 @@ textarea { padding-block: 10px; line-height: 1.4; resize: vertical; }
   .picks li { scroll-margin-top: calc(56.25vw + 12px); }
   .keys { display: none; }
 }
+/* Ask: the question, the checked answer, and what was counted for it. */
+.asking { display: grid; gap: 14px; }
+.asking .small { font-size: 15px; }
+.tries { display: grid; gap: 4px; justify-items: start; }
+.tries .btn { text-align: left; }
+.answer { display: grid; gap: 14px; border-top: 1px solid var(--rule); padding-top: 18px; }
+.answer .said { font-size: 19px; }
+.counted { display: grid; gap: 8px; }
+.counted .btn { display: flex; justify-content: space-between; gap: 14px; justify-self: stretch; text-align: left; font-weight: 400; height: auto; padding-block: 10px; }
+.counted .btn b { white-space: nowrap; }
+.asking .list button { font: inherit; color: var(--blue); width: 100%; text-align: left; background: none; border: 0; cursor: pointer; }
 /* Drawing a box round the clock: the film stands still, and the box lies on the picture. */
 .room .screen.drawing { display: grid; gap: 14px; position: relative; }
 .room .drawing video { position: static; }
