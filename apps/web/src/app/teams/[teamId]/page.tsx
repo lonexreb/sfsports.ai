@@ -8,6 +8,7 @@ import { isId } from '@/lib/rules';
 import { day, filmWord } from '@/lib/words';
 import { addGame, cancelInvites, removeMember } from '../actions';
 import { InviteForm } from './invite';
+import { ManyPages } from './many';
 
 const SHOWN = 50;
 export default async function Team({ params, searchParams }: { params: Promise<{ teamId: string }>; searchParams: Promise<{ from?: string }> }) {
@@ -43,7 +44,7 @@ export default async function Team({ params, searchParams }: { params: Promise<{
         {g.points_us !== null && <span className="score">{g.points_us}-{g.points_them}</span>}</Link></li>)}</ul>
         : <p className="muted">{from ? 'No more games.' : role === 'viewer' ? 'No games yet.' : 'Add your first game, then send its film.'}</p>}
       {(from > 0 || more) && <div className="acts">{from > 0 && <Link className="btn" href={`?from=${Math.max(0, from - SHOWN)}`}>Newer games</Link>}{more && <Link className="btn" href={`?from=${from + SHOWN}`}>Older games</Link>}</div>}
-      {role !== 'viewer' && (list.length || from ? <details><summary>Add a game</summary>{add}</details> : add)}
+      {role !== 'viewer' && <>{list.length || from ? <details><summary>Add a game</summary>{add}</details> : add}<details><summary>Add many games from saved stats pages</summary><ManyPages teamId={teamId} /></details></>}
     </section>
     <section><h2>People</h2>
       <p>{people.data!.length === 1 ? 'Only you can see this team.' : `${people.data!.length} people can see this team.`}</p>

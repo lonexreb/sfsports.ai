@@ -13,9 +13,21 @@ export type Known = { team: string; opponent: string; atHome: boolean; date: str
 const DAY = 86_400_000;
 const nice = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
+const reads = (html: string, us: string) => readSidearm(html, { us }) as { game: GameRecord['game'] | null; teams: GameRecord['teams']; report: { problems: { code: string; text: string }[] } };
+
+// Reads a saved stats page we know nothing else about. ours: the team's name, or the name a coach picked when that one is not on the page.
+export function readAny(html: string, ours: string[]): { record: GameRecord; date: string } | { error: string; names?: string[] } {
+  const r = reads(html, 'home');
+  if (!r.game) return { error: r.report.problems[0]?.text ?? 'This page could not be read.' };
+  if (!r.game.date) return { error: 'This page does not say when the game was. Add the game by hand, then add this page to it.' };
+  const mine = ours.map(n => reads(html, n).game).find(Boolean);
+  if (!mine) return { error: 'Your team is not named on this page.', names: [r.game.us, r.game.opp].map(t => r.teams[t]!.name) };
+  return { record: { game: mine, teams: r.teams }, date: r.game.date };
+}
+
 // Reads a saved stats page, and checks it against what the coach already told us about the game.
 export function readPage(html: string, known: Known): { record: GameRecord } | { error: string } {
-  const read = (us: string) => readSidearm(html, { us }) as { game: GameRecord['game'] | null; teams: GameRecord['teams']; report: { problems: { code: string; text: string }[] } };
+  const read = (us: string) => reads(html, us);
   let r = read(known.atHome ? 'home' : 'away');
   if (!r.game) return { error: r.report.problems[0]?.text ?? 'This page could not be read.' };
   const flip = () => { r = { ...r, game: { ...r.game!, us: r.game!.opp, opp: r.game!.us } }; };

@@ -23,3 +23,10 @@ export function partsLeft(bytes: number, have: { n: number; bytes: number }[]): 
 }
 
 export const MAX_PAGE = 4 * MB; // a saved stats page is about 1.3 MB, and hosts refuse bodies much over 4
+
+// The first of these dates in each season, which runs from July to June. Reports are made again from there.
+export function seasonsFrom(dates: string[]): string[] {
+  const first = new Map<number, string>();
+  for (const d of [...dates].sort()) { const y = Number(d.slice(0, 4)) - (d.slice(5, 7) < '07' ? 1 : 0); if (!first.has(y)) first.set(y, d); }
+  return [...first.values()];
+}
