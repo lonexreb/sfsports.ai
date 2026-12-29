@@ -24,7 +24,7 @@ const admin: SB = createClient(URL_, SECRET, quiet), anon: SB = createClient(URL
 const run = randomUUID().slice(0, 8);
 const people: string[] = [], teams: string[] = [];
 
-const TABLES = ['teams', 'team_members', 'invites', 'games', 'films', 'jobs', 'game_records', 'reports', 'film_clocks', 'corrections', 'fixes', 'practice_plays'];
+const TABLES = ['teams', 'team_members', 'invites', 'games', 'films', 'jobs', 'game_records', 'reports', 'film_clocks', 'corrections', 'fixes', 'practice_plays', 'tags'];
 const NONE = '00000000-0000-4000-8000-000000000000';
 
 async function good<T>(q: PromiseLike<{ data: T; error: any }>): Promise<NonNullable<T>> {
@@ -549,6 +549,16 @@ test('corrections, fixes and practice plays: only the team sees them, only its c
     assert.equal((await good(stranger.sb.from(t).select('*').eq('game_id', g)) as any[]).length, 0);
     for (const sb of [stranger.sb, viewer.sb]) assert.equal(((await sb.from(t).delete().eq('game_id', g).select()).data ?? []).length, 0);
   }
+  const tag = { id: crypto.randomUUID(), team_id: A, game_id: g, at: 12.5, film_bytes: 9, whose: 'us', player: '4', kind: 'two', made: true };
+  for (const sb of [stranger.sb, viewer.sb]) await refused(sb.from('tags').insert(tag), DENIED, 'tag a play');
+  await refused(stranger.sb.from('tags').insert({ ...tag, team_id: B }), ['23503'], 'tag a play on someone else\'s game');
+  await good(coach.sb.from('tags').insert(tag).select());
+  for (const bad of [{ made: null }, { kind: 'foul' }, { kind: 'dance' }, { player: 'x' }, { whose: 'me' }, { at: -1 }]) await refused(coach.sb.from('tags').insert({ ...tag, id: crypto.randomUUID(), ...bad }), ['23514'], `tag ${JSON.stringify(bad)}`);
+  await refused(coach.sb.from('tags').update({ made: false }).eq('id', tag.id), DENIED, 'change a tag');
+  await refused(coach.sb.from('tags').insert({ ...tag, id: crypto.randomUUID(), added_by: owner.id }), DENIED, 'tag as someone else');
+  assert.equal((await good(viewer.sb.from('tags').select('*').eq('game_id', g)) as any[]).length, 1);
+  assert.equal((await good(stranger.sb.from('tags').select('*').eq('game_id', g)) as any[]).length, 0);
+  for (const sb of [stranger.sb, viewer.sb]) assert.equal(((await sb.from('tags').delete().eq('game_id', g).select()).data ?? []).length, 0);
   await refused(coach.sb.from('corrections').insert({ ...rows.corrections, event_id: 'e2', accepted: true }), DENIED, 'add one already accepted');
   await refused(coach.sb.from('corrections').insert({ ...rows.corrections, event_id: 'e2', said_by: owner.id }), DENIED, 'say it as someone else');
   await refused(coach.sb.from('corrections').update({ to_value: true }).eq('game_id', g), DENIED, 'change what was said');

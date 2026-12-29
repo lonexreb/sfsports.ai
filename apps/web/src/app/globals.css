@@ -112,6 +112,23 @@ textarea { padding-block: 10px; line-height: 1.4; resize: vertical; }
 .check { min-height: 48px; font-size: 17px; font-weight: 400; }
 .check input { width: 24px; min-height: 24px; accent-color: var(--blue); }
 .inline select { width: auto; }
+/* Tagging sits beside the film, so both are in view. */
+.tagging { display: grid; gap: 14px; border-bottom: 1px solid var(--rule); padding-bottom: 18px; }
+.tagging .acts { align-items: center; }
+.tagging .who { display: flex; flex-wrap: wrap; gap: 10px 20px; }
+.tagging .who input { width: 72px; }
+.tagging .what { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tagging .what .btn { justify-self: stretch; padding-inline: 8px; }
+.room .btn[aria-pressed=true] { background: var(--blue); color: var(--white); }
+.room .btn[aria-pressed=true]:hover:enabled { background: var(--blue); }
+.picks li { display: flex; align-items: center; }
+.picks li .gone { width: auto; flex: none; color: var(--blue); text-decoration: underline; font-size: 15px; }
+.totals table { border-collapse: collapse; width: 100%; }
+.totals th, .totals td { text-align: right; padding: 0 8px; height: 48px; border-top: 1px solid var(--rule); }
+.totals thead th { border: 0; font-size: 15px; vertical-align: bottom; height: auto; padding-bottom: 8px; }
+.totals th:first-child { text-align: left; padding-left: 0; font-weight: 400; }
+.totals td button { font: 700 17px/1 var(--body); color: var(--blue); background: none; border: 0; min-height: 44px; min-width: 44px; padding: 0; text-align: right; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.hush { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (min-width: 1000px) {
   .room:not(.alone) { grid-template-columns: minmax(0, 1fr) 400px; }
   .room .screen { position: sticky; top: 16px; }

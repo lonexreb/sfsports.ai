@@ -1,21 +1,26 @@
 'use client';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Clip, Player } from '@/lib/report-types';
+import { AFTER, BEFORE, tagPlay, type RoomPlay, type Tag, type Whose } from '@/lib/tags';
+import { TagPanel, Totals, useTags } from './tagging';
 
-type Whose = 'us' | 'them';
-export type RoomPlay = { id: string; what: string; who: string; when: string; in: [kind: string, whose: Whose, player: string | null][] };
 export type Team = { name: string; roster: Player[] };
 
 const KINDS = [['made', 'Baskets'], ['missed', 'Missed shots'], ['three', 'Threes, made or missed'], ['ft', 'Free throws'], ['assist', 'Assists'], ['off', 'Offensive rebounds'], ['def', 'Defensive rebounds'], ['turnover', 'Turnovers'], ['steal', 'Steals'], ['foul', 'Fouls']] as const;
+// Kinds only a tag can have. The first and the shots are what the totals open.
+const MORE = [['points', 'Plays that scored'], ['two', 'Twos, made or missed'], ['block', 'Blocks']] as const;
 const SPEEDS = [[1, 'Normal'], [.5, 'Half speed'], [.25, 'Quarter speed']] as const;
 
-export function FilmRoom({ src, plays, clips, note, teams }: { src: string; plays: RoomPlay[]; clips: Record<string, Clip>; note: string | null; teams: { us: Team; them: Team } | null }) {
+export function FilmRoom({ src, plays: official, clips: placed, note: why, teams, names, gameId, saved, filmBytes, canEdit }: { src: string; plays: RoomPlay[]; clips: Record<string, Clip>; note: string | null; teams: { us: Team; them: Team } | null; names: Record<Whose, string>; gameId: string; saved: Tag[]; filmBytes: number; canEdit: boolean }) {
+  const { tags, add, remove, again, failed, oops, busy } = useTags(gameId, saved), [source, setSource] = useState<'official' | 'tags'>(official.length ? 'official' : 'tags'), byHand = source === 'tags';
+  const [marked, setMarked] = useState<number | null>(null), [last, setLast] = useState<{ id: string; text: string } | null>(null), picks = useRef<HTMLElement>(null);
+  const { plays, clips } = byHand ? { plays: tags.map(t => tagPlay(t, names)), clips: Object.fromEntries(tags.filter(t => t.film_bytes === filmBytes).map(t => [t.id, { start: Math.max(0, t.at - BEFORE), end: t.at + AFTER, sure: true }])) as Record<string, Clip> } : { plays: official, clips: placed };
+  const note = byHand ? null : why, other = tags.filter(t => t.film_bytes !== filmBytes).length;
   const video = useRef<HTMLVideoElement>(null), list = useRef<HTMLOListElement>(null);
   // The play being watched. The ref is for the video's own events, which can arrive before the page is drawn again.
   const [on, setOn] = useState<string | null>(null), now = useRef<string | null>(null);
   const [kind, setKind] = useState(''), [whose, setWhose] = useState<'' | Whose>(''), [player, setPlayer] = useState(''), [speed, setSpeed] = useState(1), [row, setRow] = useState(false);
-  const shown = useMemo(() => plays.filter(p => (!kind && !whose) || p.in.some(([k, w, no]) => (!kind || k === kind) && (!whose || w === whose) && (!player || no === player))), [plays, kind, whose, player]);
-  const ready = useMemo(() => shown.filter(p => clips[p.id]), [shown, clips]);
+  const shown = plays.filter(p => (!kind && !whose) || p.in.some(([k, w, no]) => (!kind || k === kind) && (!whose || w === whose) && (!player || no === player))), ready = shown.filter(p => clips[p.id]);
 
   const leave = () => { now.current = null; setOn(null); };
   function watch(id: string) {
@@ -24,10 +29,11 @@ export function FilmRoom({ src, plays, clips, note, teams }: { src: string; play
     v.currentTime = clips[id]!.start; void v.play().catch(() => {});
     list.current?.querySelector(`[data-play="${id}"]`)?.scrollIntoView({ block: 'nearest' });
   }
-  // From the play being watched, or from wherever the film is.
+  // From the play being watched, even if the choices now hide it, or from wherever the film is.
   function step(by: 1 | -1) {
-    const t = video.current!.currentTime, i = ready.findIndex(p => p.id === now.current);
-    const to = i >= 0 ? ready[i + by] : by > 0 ? ready.find(p => clips[p.id]!.start > t) : ready.findLast(p => clips[p.id]!.start < t - 1);
+    const t = video.current!.currentTime, i = plays.findIndex(p => p.id === now.current), can = new Set(ready);
+    const to = i < 0 ? by > 0 ? ready.find(p => clips[p.id]!.start >= t) : ready.findLast(p => clips[p.id]!.start < t - 1)
+      : by > 0 ? plays.slice(i + 1).find(p => can.has(p)) : plays.slice(0, i).findLast(p => can.has(p));
     if (to) watch(to.id);
     return !!to;
   }
@@ -42,6 +48,15 @@ export function FilmRoom({ src, plays, clips, note, teams }: { src: string; play
   // Moving the film away from a play means watching freely, so it no longer stops where that play ends.
   function moved() { const t = video.current!.currentTime, c = now.current && clips[now.current]; if (c && (t < c.start - .5 || t > c.end)) leave(); }
 
+  function show(from: 'official' | 'tags', k = '', w: '' | Whose = '') { if (from !== source) leave(); setSource(from); setKind(k); setWhose(w); setPlayer(''); }
+  const mark = () => { const v = video.current!; v.pause(); if (byHand) leave(); else show('tags'); setMarked(v.currentTime); };
+  const playOn = () => { setMarked(null); void video.current!.play().catch(() => {}); };
+  function tag(t: Pick<Tag, 'whose' | 'player' | 'kind' | 'made'>) {
+    const full = { ...t, at: Math.round((marked ?? video.current!.currentTime) * 10) / 10, film_bytes: filmBytes }, p = tagPlay({ ...full, id: '' }, names);
+    setLast({ id: add(full), text: `${p.what}, ${p.who}, ${p.when}` });
+    if (marked !== null) playOn();
+  }
+
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => { keys.current = e => {
     const at = e.target as HTMLElement;
@@ -52,32 +67,41 @@ export function FilmRoom({ src, plays, clips, note, teams }: { src: string; play
     else if (k === 'arrowleft') skip(-5); else if (k === 'arrowright') skip(5);
     else if (k === 'n') step(1); else if (k === 'p') step(-1);
     else if (k === 's') slow(speed === 1 ? .5 : 1);
+    else if (k === 't' && canEdit) mark();
     else return;
     e.preventDefault();
   }; });
   useEffect(() => { const f = (e: KeyboardEvent) => keys.current(e); addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, []);
 
-  const any = plays.length > 0, clip = on ? clips[on] : null, playing = plays.find(p => p.id === on);
-  return <div className={any ? 'room' : 'room alone'}>
+  const any = official.length > 0 || tags.length > 0 || canEdit, roster = !whose ? [] : byHand ? [...new Set(tags.filter(t => t.whose === whose && t.player !== null).map(t => t.player!))].sort((a, b) => Number(a) - Number(b)).map(no => ({ no, name: '' })) : teams?.[whose].roster ?? [];
+  const clip = on ? clips[on] : null, playing = plays.find(p => p.id === on);
+  return <><div className={any ? 'room' : 'room alone'} aria-busy={busy}>
     <section className="screen" aria-label="Film">
       <video ref={video} controls playsInline preload="metadata" src={src} onTimeUpdate={tick} onSeeking={moved} onLoadedMetadata={e => { e.currentTarget.playbackRate = speed; }} />
-      <p className="now" aria-live="polite">{playing ? <><b>{playing.what}</b> {playing.who}. {playing.when}.{clip && !clip.sure && ' The clock was stopped here, so the play may be a little earlier or later.'}</> : any ? 'Press a play to watch it.' : 'Watching the whole film.'}</p>
+      <p className="now" aria-live="polite">{playing ? <><b>{playing.what}</b> {playing.who}. {playing.when}.{clip && !clip.sure && ' The clock was stopped here, so the play may be a little earlier or later.'}</> : plays.length ? 'Press a play to watch it.' : 'Watching the whole film.'}</p>
       <div className="acts">
-        {any && <><button className="btn" disabled={!ready.length} onClick={() => step(-1)}>Previous play</button><button className="btn main" disabled={!ready.length} onClick={() => step(1)}>Next play</button></>}
+        {plays.length > 0 && <><button className="btn" disabled={!ready.length} onClick={() => step(-1)}>Previous play</button><button className="btn main" disabled={!ready.length} onClick={() => step(1)}>Next play</button></>}
         <button className="btn" onClick={() => skip(-5)}>Back 5 s</button><button className="btn" onClick={() => skip(5)}>Forward 5 s</button>
         <label className="inline">Speed<select value={speed} onChange={e => slow(Number(e.target.value))}>{SPEEDS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>
       </div>
-      <p className="muted keys">Keys: space plays and pauses, the left and right arrows skip 5 seconds, S is slow motion{any && ', N and P are the next and previous play'}.</p>
-      {!any && <p>To list the plays here, add the game&rsquo;s stats page on the game&rsquo;s page.</p>}
+      <p className="muted keys">Keys: space plays and pauses, the left and right arrows skip 5 seconds, S is slow motion{plays.length > 0 && ', N and P are the next and previous play'}{canEdit && ', T marks a moment to tag'}.</p>
     </section>
-    {any && teams && <section className="picks" aria-label="Plays">
-      <div className="pair"><label>Play<select value={kind} onChange={e => setKind(e.target.value)}><option value="">All plays</option>{KINDS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
-        <label>Team<select value={whose} onChange={e => { setWhose(e.target.value as '' | Whose); setPlayer(''); }}><option value="">Both teams</option><option value="us">{teams.us.name}</option><option value="them">{teams.them.name}</option></select></label></div>
-      {whose && <label>Player<select value={player} onChange={e => setPlayer(e.target.value)}><option value="">Everyone</option>{teams[whose].roster.map(p => <option key={p.no} value={p.no}>#{p.no} {p.name}</option>)}</select></label>}
-      {note ? <p>{note}</p> : <><p className="muted" role="status">{shown.length} {shown.length === 1 ? 'play' : 'plays'}, {ready.length} found on the film.</p>
+    {any && <section className="picks" aria-label="Plays" ref={picks}>
+      {official.length > 0 && (tags.length > 0 || canEdit) && <div className="acts" role="group" aria-label="Which plays"><button className="btn" aria-pressed={!byHand} onClick={() => show('official')}>Official plays</button><button className="btn" aria-pressed={byHand} onClick={() => show('tags')}>Your tags</button></div>}
+      {byHand && canEdit && <TagPanel names={names} marked={marked} mark={mark} clear={playOn} save={tag} last={last?.text ?? null} undo={() => { remove(last!.id); setLast(null); }} />}
+      {failed.length > 0 && <div className="acts"><p className="bad" role="alert">{failed.length} {failed.length === 1 ? 'tag is' : 'tags are'} not saved. {oops}</p><button className="btn" onClick={again}>Save again</button></div>}
+      {!failed.length && oops && <p className="bad" role="alert">{oops}</p>}
+      {byHand && !tags.length ? <p>Plays you tag are listed here.{!official.length && ' If the game has a Sidearm stats page, add it on the game’s page and every play is listed for you.'}</p> : <>
+      <div className="pair"><label>Play<select value={kind} onChange={e => setKind(e.target.value)}><option value="">All plays</option>{(byHand ? [...MORE, ...KINDS] : KINDS).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
+        <label>Team<select value={whose} onChange={e => { setWhose(e.target.value as '' | Whose); setPlayer(''); }}><option value="">Both teams</option><option value="us">{names.us}</option><option value="them">{names.them}</option></select></label></div>
+      {whose && <label>Player<select value={player} onChange={e => setPlayer(e.target.value)}><option value="">Everyone</option>{roster.map(p => <option key={p.no} value={p.no}>#{p.no} {p.name}</option>)}</select></label>}
+      {byHand && other > 0 && <p>{other} of these {other === 1 ? 'was' : 'were'} tagged on another film, so {other === 1 ? 'it is' : 'they are'} counted but cannot be watched here.</p>}
+      {note ? <p>{note}</p> : <><p className="muted" role="status">{shown.length} {shown.length === 1 ? 'play' : 'plays'}, {ready.length} {byHand ? 'on this film' : 'found on the film'}.</p>
         <label className="check"><input type="checkbox" checked={row} onChange={e => setRow(e.target.checked)} />Play them one after another</label></>}
-      <ol ref={list}>{shown.map(p => <li key={p.id} data-play={p.id}><button disabled={!clips[p.id]} aria-current={on === p.id || undefined} onClick={() => watch(p.id)}><b>{p.what}</b><small>{p.who}</small><small>{p.when}{!note && !clips[p.id] && '. Not found on the film'}</small></button></li>)}</ol>
-      {!shown.length && <p>No plays like that in this game.</p>}
+      <ol ref={list}>{shown.map(p => <li key={p.id} data-play={p.id}><button disabled={!clips[p.id]} aria-current={on === p.id || undefined} onClick={() => watch(p.id)}><b>{p.what}</b><small>{p.who}</small><small>{p.when}{!note && !clips[p.id] && (byHand ? '. On another film' : '. Not found on the film')}{failed.includes(p.id) && '. Not saved yet'}</small></button>
+        {byHand && canEdit && <button className="gone" aria-label={`Remove ${p.what}, ${p.when}`} onClick={() => { if (on === p.id) leave(); remove(p.id); }}>Remove</button>}</li>)}</ol>
+      {!shown.length && <p>No plays like that in this game.</p>}</>}
     </section>}
-  </div>;
+  </div>
+    {tags.length > 0 && <Totals tags={tags} names={names} open={(k, w) => { show('tags', k, w); picks.current?.scrollIntoView({ block: 'nearest' }); }} />}</>;
 }
