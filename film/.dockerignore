@@ -2,4 +2,5 @@
 !requirements.txt
 !clock.py
 !scoreboard.py
+!plays.py
 !worker.py

@@ -9,12 +9,12 @@ import type { Tag } from './tags';
 type Sb = Awaited<ReturnType<typeof db>>;
 export type Answer = { ok: boolean; text: string; found: { words: string; count: string; plays: string[] }[]; show: string[] };
 export type Asked = { id: string; question: string; answer: Answer; old: boolean };
-export const DEFAULT_MODEL = 'openai/gpt-6.3-astra', DEFAULT_LIMIT = 20;
+export const DEFAULT_MODEL = 'openai/gpt-6.3-astra', DEFAULT_LIMIT = 20, DEFAULT_FILM_MODEL = 'google/gemini-3.8-flash';
 
 // Null until someone runs `npm run ai`. The key stays on the server.
 export function aiSettings() {
   const key = process.env.OPENROUTER_API_KEY, limit = Number(process.env.AI_MONTHLY_LIMIT || DEFAULT_LIMIT);
-  return key ? { key, model: process.env.AI_MODEL || DEFAULT_MODEL, limit: limit >= 0 ? limit : 0, url: process.env.AI_URL || 'https://openrouter.ai/api/v1' } : null;
+  return key ? { key, model: process.env.AI_MODEL || DEFAULT_MODEL, filmModel: process.env.AI_FILM_MODEL || DEFAULT_FILM_MODEL, limit: limit >= 0 ? limit : 0, url: process.env.AI_URL || 'https://openrouter.ai/api/v1' } : null;
 }
 type Settings = NonNullable<ReturnType<typeof aiSettings>>;
 
@@ -25,6 +25,17 @@ export async function allTags(sb: Sb, gameId: string) {
     const { data, error } = await sb.from('tags').select('id, at, film_bytes, whose, player, kind, made').eq('game_id', gameId).order('at').order('id').range(all.length, all.length + 999);
     if (error) throw new Error(error.message);
     all.push(...data as Tag[]);
+    if (data.length < 1000) return all;
+  }
+}
+
+export async function allSuggestions(sb: Sb, filmId: string) {
+  const read = (from: number) => sb.from('suggestions').select('id, at, whose, player, kind, made, sure, kept').eq('film_id', filmId).order('at').order('id').range(from, from + 999);
+  const all: NonNullable<Awaited<ReturnType<typeof read>>['data']> = [];
+  for (;;) {
+    const { data, error } = await read(all.length);
+    if (error) throw new Error(error.message);
+    all.push(...data);
     if (data.length < 1000) return all;
   }
 }

@@ -5,7 +5,7 @@ import { connect, createServer } from 'node:net';
 import path from 'node:path';
 
 const root = path.join(import.meta.dirname, '..'), MAIL = 'http://127.0.0.1:54324', IMAGE = 'sfsports-film';
-const WORKERS = ['read_film', 'read_clock'].map(kind => ({ kind, name: `sfsports-${kind.replace('_', '-')}` })); // two, so a long clock job never holds up a new film
+const WORKERS = ['read_film', 'read_clock', 'read_plays'].map(kind => ({ kind, name: `sfsports-${kind.replace('_', '-')}` })); // two, so a long clock job never holds up a new film
 const say = m => console.log(`\n${m}`), wait = ms => new Promise(r => setTimeout(r, ms));
 const fail = m => { console.error(`\n${m}`); process.exit(1); };
 const run = (cmd, args, opt = {}) => { if (spawnSync(cmd, args, { cwd: root, stdio: 'inherit', ...opt }).status !== 0) throw new Error(`"${cmd} ${args.slice(0, 3).join(' ')}" failed. The reason is just above.`); };
@@ -51,14 +51,15 @@ try {
   say('3 of 5  Building the film worker');
   run('docker', ['build', '-q', '-t', IMAGE, 'film'], { stdio: ['ignore', 'ignore', 'inherit'] });
   // Inside a container, this computer is called host.docker.internal.
-  const own = Object.fromEntries(readFileSync(path.join(root, 'film/.env.local'), 'utf8').trim().split('\n').map(l => l.split(/=(.*)/).slice(0, 2)).map(([k, v]) => [k, v.replace('127.0.0.1', 'host.docker.internal')]));
+  const theirs = Object.fromEntries(readFileSync(path.join(root, 'film/.env.local'), 'utf8').trim().split('\n').map(l => l.split(/=(.*)/).slice(0, 2)).map(([k, v]) => [k, v.replace('127.0.0.1', 'host.docker.internal')]));
   spawnSync('docker', ['rm', '-f', ...WORKERS.map(w => w.name)], { stdio: 'ignore' });
-  for (const { kind, name } of WORKERS) execFileSync('docker', ['run', '-d', '--name', name, '--add-host', 'host.docker.internal:host-gateway', ...Object.keys(own).flatMap(k => ['-e', k]), IMAGE, '--kind', kind], { env: { ...process.env, ...own }, stdio: ['ignore', 'ignore', 'inherit'] });
+  // The AI's key and limit, saved by `npm run ai` or already set here. The website gets them, and the one worker that shows film to the AI.
+  const saved = path.join(root, 'apps/web/.env.ai.local'), ai = Object.fromEntries(['OPENROUTER_API_KEY', 'AI_MONTHLY_LIMIT', 'AI_MODEL', 'AI_FILM_MODEL', 'AI_URL'].filter(k => process.env[k]).map(k => [k, process.env[k]]));
+  if (existsSync(saved)) Object.assign(ai, Object.fromEntries(readFileSync(saved, 'utf8').trim().split('\n').filter(Boolean).map(l => l.split(/=(.*)/).slice(0, 2))));
+  for (const { kind, name } of WORKERS.filter(w => w.kind !== 'read_plays' || ai.OPENROUTER_API_KEY)) { const own = kind === 'read_plays' ? { ...theirs, ...ai } : theirs; execFileSync('docker', ['run', '-d', '--name', name, '--add-host', 'host.docker.internal:host-gateway', ...Object.keys(own).flatMap(k => ['-e', k]), IMAGE, '--kind', kind], { env: { ...process.env, ...own }, stdio: ['ignore', 'ignore', 'inherit'] }); }
   say('4 of 5  Building the app');
   run('npm', ['run', 'build', '-w', 'apps/web'], { stdio: ['ignore', 'ignore', 'inherit'] });
   say('5 of 5  Starting the app');
-  // The AI's key and limit, if `npm run ai` saved them. Only the website gets them.
-  const saved = path.join(root, 'apps/web/.env.ai.local'), ai = existsSync(saved) ? Object.fromEntries(readFileSync(saved, 'utf8').trim().split('\n').filter(Boolean).map(l => l.split(/=(.*)/).slice(0, 2))) : {};
   web = spawn(process.execPath, [path.join(root, 'node_modules/next/dist/bin/next'), 'start', '-H', '127.0.0.1', '-p', String(port)], { cwd: path.join(root, 'apps/web'), env: { ...process.env, ...ai }, stdio: ['ignore', 'ignore', 'inherit'] });
   web.on('exit', () => { if (!stopping) { console.error('\nThe app stopped by itself.'); stop(1); } });
   for (let i = 0; !(await answers(WEB)); i++) { if (i > 60) throw new Error('The app did not start within a minute.'); await wait(1000); }

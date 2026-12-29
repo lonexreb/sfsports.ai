@@ -1,7 +1,8 @@
 """Does the slow work on film, one job at a time, and saves what it learned. Run many of these to go faster.
 
-Two kinds of job: read_film checks a new film in a second or two. read_clock then finds the game clock on the picture and
-reads it through the whole film, which takes minutes. A film can be watched as soon as the first is done.
+Three kinds of job: read_film checks a new film in a second or two. read_clock then finds the game clock on the picture and
+reads it through the whole film, which takes minutes. A film can be watched as soon as the first is done. read_plays runs
+only when a coach asks for it, because it costs money: an AI model watches the film and suggests plays (plays.py).
 
     python film/worker.py          keep working
     python film/worker.py --once   empty the queue, then stop
@@ -12,7 +13,7 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
 
-LEASE = {'read_film': 300, 'read_clock': 3 * 3600}
+LEASE = {'read_film': 300, 'read_clock': 3 * 3600, 'read_plays': 1200}
 
 
 class Unusable(Exception):
@@ -72,6 +73,17 @@ def read_clock(film):
     return {'track': compact(track(scoreboard.readings(url, box, scoreboard.CLOSE if drawn else scoreboard.WIDE))) if box else []}
 
 
+def read_plays(film, job):
+    """None when a coach stopped it: the job is already gone."""
+    import plays
+    read = ask(f"film_reads?film_id=eq.{job['film_id']}&select=us,them,from_s,until_s,done", method='GET')
+    if not read: return None
+    url = link(film, 6 * 3600)
+    first_byte(url)
+    try: return {} if plays.watch(url, job, read[0], lambda name, body: ask(f'rpc/{name}', body)) else None
+    except plays.Stop as e: raise Unusable(str(e))
+
+
 def link(film, seconds):
     return store().generate_presigned_url('get_object', Params={'Bucket': setting('FILM_BUCKET'), 'Key': film['storage_key']}, ExpiresIn=seconds)
 
@@ -92,15 +104,23 @@ def check(film):
     return facts(json.loads(out.stdout))
 
 
-def work_once(kinds=('read_film', 'read_clock')):
+def able():
+    """Without an AI key, the AI's jobs are left for a worker that has one."""
+    return [k for k in LEASE if k != 'read_plays' or os.environ.get('OPENROUTER_API_KEY')]
+
+
+def work_once(kinds=None):
     """Does one job. False when nothing is waiting."""
+    kinds = kinds or able()
     jobs = next((j for k in kinds if (j := ask('rpc/claim_job', {'kinds': [k], 'lease_seconds': LEASE[k]}))), None)  # quick jobs first
     if not jobs: return False
     job, answer = jobs[0], {}
     try:
         films = ask(f"films?id=eq.{job['film_id']}&select=storage_key,bytes,clock_box", method='GET')
         if not films: return True  # removed while it waited; its job went with it
-        answer = {'facts': check(films[0]) if job['kind'] == 'read_film' else read_clock(films[0])}
+        facts = read_plays(films[0], job) if job['kind'] == 'read_plays' else check(films[0]) if job['kind'] == 'read_film' else read_clock(films[0])
+        if facts is None: return True
+        answer = {'facts': facts}
     except Unusable as e: answer = {'problem': str(e), 'final': True}
     except Exception as e:  # the reason goes to the log; its text may hold a private link
         print(f"job {job['id']}: {type(e).__name__}", file=sys.stderr)
@@ -112,7 +132,7 @@ def work_once(kinds=('read_film', 'read_clock')):
 
 if __name__ == '__main__':
     once = '--once' in sys.argv
-    kinds = [sys.argv[sys.argv.index('--kind') + 1]] if '--kind' in sys.argv else list(LEASE)
+    kinds = [sys.argv[sys.argv.index('--kind') + 1]] if '--kind' in sys.argv else able()
     while True:
         try: busy = work_once(kinds)
         except OSError as e:  # the database cannot be reached

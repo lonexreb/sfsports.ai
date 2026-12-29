@@ -1,5 +1,6 @@
 'use server';
 import { revalidatePath } from 'next/cache';
+import { aiSettings } from '@/lib/ask';
 import { db, mustSignIn } from '@/lib/db';
 import type { Json } from '@/lib/db-types';
 import { pickIn, readCorrection, remake } from '@/lib/reports';
@@ -127,4 +128,28 @@ export async function removeTag(gameId: string, id: string): Said {
   if (!isId(id)) return GONE;
   const { error } = await sb.from('tags').delete().eq('id', id).eq('game_id', game.id);
   return error ? why(error) : done();
+}
+
+// The AI watches this part of the film and suggests plays. It costs money, so only coaches can start it, and only when a key is set.
+export async function startSuggesting(gameId: string, filmId: string, us: string, them: string, from: number, until: number): Said {
+  const { sb, refused } = await open(gameId);
+  if (refused) return refused;
+  if (!aiSettings()) return 'The AI is not connected yet.';
+  if (![us, them].every(x => typeof x === 'string' && x.trim() && x.length <= 40)) return 'Say what each team wears.';
+  if (!isId(filmId) || ![from, until].every(Number.isFinite)) return TRY;
+  const { error } = await sb.rpc('read_plays', { film: filmId, us, them, from_s: from, until_s: until });
+  return error && error.code !== 'P0001' ? why(error) : done();
+}
+export async function stopSuggesting(gameId: string, filmId: string): Said {
+  const { sb, refused } = await open(gameId);
+  if (refused) return refused;
+  const { error } = isId(filmId) ? await sb.rpc('stop_read_plays', { film: filmId }) : { error: { code: '23503' } };
+  return error && error.code !== '42501' ? why(error) : done(); // it may have ended just before
+}
+export async function decidePlay(gameId: string, id: string, keep: boolean): Said {
+  const { sb, refused } = await open(gameId);
+  if (refused) return refused;
+  if (!isId(id) || typeof keep !== 'boolean') return TRY;
+  const { error } = await sb.rpc('decide', { suggestion: id, keep });
+  return error ? error.code === '42501' ? GONE : why(error) : done();
 }

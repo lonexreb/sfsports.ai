@@ -97,6 +97,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"film_reads": {
+                  Row: {
+                    "cost": number,"done": (number)[],"film_id": string,"from_s": number,"problem": string | null,"started_at": string,"state": string,"team_id": string,"them": string,"until_s": number,"us": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cost"?: number,"done"?: (number)[],"film_id": string,"from_s": number,"problem"?: string | null,"started_at"?: string,"state"?: string,"team_id": string,"them": string,"until_s": number,"us": string
+                  }
+                  Update: {
+                    "cost"?: number,"done"?: (number)[],"film_id"?: string,"from_s"?: number,"problem"?: string | null,"started_at"?: string,"state"?: string,"team_id"?: string,"them"?: string,"until_s"?: number,"us"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "film_reads_film_id_fkey"
+      columns: ["film_id"]
+isOneToOne: true
+      referencedRelation: "films"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "film_reads_team_id_fkey"
+      columns: ["team_id"]
+isOneToOne: false
+      referencedRelation: "teams"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"films": {
                   Row: {
                     "added_by": string | null,"bytes": number,"clock_box": (number)[] | null,"codec": string | null,"created_at": string,"file_name": string,"game_id": string,"height": number | null,"id": string,"mime": string,"problem": string | null,"seconds": number | null,"status": Database["public"]['Enums']["film_status"],"storage_key": string | null,"team_id": string,"upload_id": string | null,"width": number | null
@@ -263,6 +289,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"suggestions": {
+                  Row: {
+                    "at": number,"decided_at": string | null,"film_id": string,"id": string,"kept": boolean | null,"kind": string,"made": boolean | null,"part": number,"player": string | null,"sure": boolean,"team_id": string,"whose": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "at": number,"decided_at"?: string | null,"film_id": string,"id"?: string,"kept"?: boolean | null,"kind": string,"made"?: boolean | null,"part": number,"player"?: string | null,"sure": boolean,"team_id": string,"whose": string
+                  }
+                  Update: {
+                    "at"?: number,"decided_at"?: string | null,"film_id"?: string,"id"?: string,"kept"?: boolean | null,"kind"?: string,"made"?: boolean | null,"part"?: number,"player"?: string | null,"sure"?: boolean,"team_id"?: string,"whose"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "suggestions_film_id_fkey"
+      columns: ["film_id"]
+isOneToOne: false
+      referencedRelation: "films"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "suggestions_team_id_fkey"
+      columns: ["team_id"]
+isOneToOne: false
+      referencedRelation: "teams"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"tags": {
                   Row: {
                     "added_by": string | null,"at": number,"created_at": string,"film_bytes": number,"game_id": string,"id": string,"kind": string,"made": boolean | null,"player": string | null,"team_id": string,"whose": string
@@ -340,6 +392,9 @@ isOneToOne: false
 "create_team":
 { Args: { "name": string,"squad"?: string }; Returns: string
                            },
+"decide":
+{ Args: { "keep": boolean,"suggestion": string }; Returns: undefined
+                           },
 "delete_film":
 { Args: { "film": string }; Returns: undefined
                            },
@@ -355,8 +410,14 @@ isOneToOne: false
 "finish_job":
 { Args: { "facts"?: Json,"final"?: boolean,"held": string,"job": number,"problem"?: string }; Returns: boolean
                            },
+"finish_piece":
+{ Args: { "held": string,"job": number,"part": number,"piece": string,"plays": Json,"spent": number }; Returns: boolean
+                           },
 "read_clock_in":
 { Args: { "box": (number)[],"film": string }; Returns: undefined
+                           },
+"read_plays":
+{ Args: { "film": string,"from_s": number,"them": string,"until_s": number,"us": string }; Returns: undefined
                            },
 "remove_member":
 { Args: { "member": string,"team": string }; Returns: undefined
@@ -372,6 +433,12 @@ isOneToOne: false
                            },
 "start_film":
 { Args: { "film": string,"upload": string }; Returns: undefined
+                           },
+"start_piece":
+{ Args: { "held": string,"hold": number,"job": number,"month_limit": number }; Returns: string
+                           },
+"stop_read_plays":
+{ Args: { "film": string }; Returns: undefined
                            },
 "team_people":
 { Args: { "team": string }; Returns: {
