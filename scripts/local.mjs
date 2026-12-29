@@ -41,6 +41,9 @@ async function stop(code = 0) {
 }
 process.on('SIGINT', () => stop()); process.on('SIGTERM', () => stop()); process.on('SIGHUP', () => stop());
 
+// A key that this computer keeps for something else must never switch the AI on here, or be spent here.
+for (const k of ['OPENROUTER_API_KEY', 'AI_MONTHLY_LIMIT', 'AI_MODEL', 'AI_FILM_MODEL', 'AI_URL']) delete process.env[k];
+
 try {
   say('1 of 5  Fetching the packages');
   run('npm', ['ci', '--no-audit', '--no-fund', '--loglevel=error']);
@@ -53,9 +56,8 @@ try {
   // Inside a container, this computer is called host.docker.internal.
   const theirs = Object.fromEntries(readFileSync(path.join(root, 'film/.env.local'), 'utf8').trim().split('\n').map(l => l.split(/=(.*)/).slice(0, 2)).map(([k, v]) => [k, v.replace('127.0.0.1', 'host.docker.internal')]));
   spawnSync('docker', ['rm', '-f', ...WORKERS.map(w => w.name)], { stdio: 'ignore' });
-  // The AI's key and limit, saved by `npm run ai` or already set here. The website gets them, and the one worker that shows film to the AI.
-  const saved = path.join(root, 'apps/web/.env.ai.local'), ai = Object.fromEntries(['OPENROUTER_API_KEY', 'AI_MONTHLY_LIMIT', 'AI_MODEL', 'AI_FILM_MODEL', 'AI_URL'].filter(k => process.env[k]).map(k => [k, process.env[k]]));
-  if (existsSync(saved)) Object.assign(ai, Object.fromEntries(readFileSync(saved, 'utf8').trim().split('\n').filter(Boolean).map(l => l.split(/=(.*)/).slice(0, 2))));
+  // The AI's key and limit, only ever from `npm run ai`. The website gets them, and the one worker that shows film to the AI.
+  const saved = path.join(root, 'apps/web/.env.ai.local'), ai = existsSync(saved) ? Object.fromEntries(readFileSync(saved, 'utf8').trim().split('\n').filter(Boolean).map(l => l.split(/=(.*)/).slice(0, 2))) : {};
   for (const { kind, name } of WORKERS.filter(w => w.kind !== 'read_plays' || ai.OPENROUTER_API_KEY)) { const own = kind === 'read_plays' ? { ...theirs, ...ai } : theirs; execFileSync('docker', ['run', '-d', '--name', name, '--add-host', 'host.docker.internal:host-gateway', ...Object.keys(own).flatMap(k => ['-e', k]), IMAGE, '--kind', kind], { env: { ...process.env, ...own }, stdio: ['ignore', 'ignore', 'inherit'] }); }
   say('4 of 5  Building the app');
   run('npm', ['run', 'build', '-w', 'apps/web'], { stdio: ['ignore', 'ignore', 'inherit'] });

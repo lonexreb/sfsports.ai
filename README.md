@@ -67,6 +67,8 @@ Film can be up to 20 GB, and needs about twice its size free in Docker while it 
 2. Run `npm run ai`, and paste the key there. It also asks for the most this app may spend a month. Never put the key in this repository or in a chat.
 3. Restart the app.
 
+Only the key you enter this way is used. One that your computer keeps for other programs is ignored.
+
 The AI only turns a question into searches. Our own code finds the plays and counts them (`ask/game.mjs`), and an answer with a number we did not count is never shown (`ask/check.mjs`). Names on the two rosters are swapped for player numbers before a question is sent, and OpenRouter is told to use only services that keep nothing and train on nothing. A name that is on neither roster is sent as you type it. Film is sent only when a coach presses a button under "AI plays": the pictures, without sound, in pieces of about half a minute (`film/plays.py`). What comes back is a suggestion, and counts for nothing until a coach keeps it. Questions and film share the one monthly limit. `npm run ai off` turns it off. `AI_MODEL` and `AI_FILM_MODEL` in `apps/web/.env.ai.local` pick other models.
 
 ### Keep a copy
