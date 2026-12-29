@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { clip, usable } from './film.mjs';
 import { correction } from './edits.mjs';
-import { makeReport, makeReports, joinSeason, pick, seasonOf } from './make.mjs';
+import { allPlays, makeReport, makeReports, joinSeason, pick, seasonOf } from './make.mjs';
 
 const league = JSON.parse(readFileSync(new URL('../games/league.json', import.meta.url)));
 // Each saved page has its own team codes, so give every game different ones.
@@ -70,4 +70,16 @@ test('a picked fix is judged in every later report, from the games up to that on
     assert.equal(pick(records, all[0].game, f.measure, [], 'coach', ''), null);
   }
   assert.ok(tried);
+});
+test('the film room lists every play once, in order, and finds it by kind, team and player', () => {
+  for (const s of league) for (const r of saved(s)) {
+    const { game } = r.record, { plays, periods } = allPlays(r), worth = game.events.filter(e => ['shot', 'ft', 'rebound', 'turnover', 'foul'].includes(e.type));
+    assert.deepEqual(plays.map(p => p.id), worth.map(e => e.id)); assert.equal(periods, Math.max(...game.events.map(e => e.period)));
+    const n = (kind, whose) => plays.filter(p => p.in.some(([k, w]) => k === kind && w === whose)).length, real = (team, f) => worth.filter(e => e.team === team && f(e)).length;
+    assert.equal(n('made', 'us'), real(game.us, e => e.type === 'shot' && e.made)); assert.equal(n('three', 'them'), real(game.opp, e => e.kind === 'three'));
+    assert.equal(n('steal', 'us'), real(game.opp, e => e.type === 'turnover' && e.steal)); assert.equal(n('assist', 'them'), real(game.opp, e => e.type === 'shot' && e.assist));
+    assert.doesNotMatch(JSON.stringify(plays), /undefined|NaN/);
+  }
+  const r = saved(league[0])[0], first = r.record.game.events.find(e => e.type === 'shot');
+  assert.equal(allPlays(r, [{ game_id: r.id, event_id: first.id, field: 'deleted', to_value: true }]).plays.some(p => p.id === first.id), false, 'an accepted correction counts here too');
 });

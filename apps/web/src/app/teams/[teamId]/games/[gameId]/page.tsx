@@ -31,7 +31,8 @@ export default async function Game({ params }: { params: Promise<{ teamId: strin
   const report = (r?.reports?.report ?? null) as Data | null, linked = report && onFilm(report, film, (film?.film_clocks?.track ?? null) as Track | null);
   return <><Top signedIn /><main className="page">
     <div className="head"><p><Link href={`/teams/${teamId}`}>{g.teams.name}</Link></p><h1>{g.at_home ? '' : 'at '}{g.opponent}</h1>
-      <p className="muted">{day(g.played_on)}{g.points_us !== null && `. ${g.points_us > g.points_them! ? 'Won' : g.points_us < g.points_them! ? 'Lost' : 'Tied'} ${g.points_us}-${g.points_them}`}</p></div>
+      <p className="muted">{day(g.played_on)}{g.points_us !== null && `. ${g.points_us > g.points_them! ? 'Won' : g.points_us < g.points_them! ? 'Lost' : 'Tied'} ${g.points_us}-${g.points_them}`}</p>
+      {film?.status === 'ready' && <Link className="btn main" href={`/teams/${teamId}/games/${gameId}/film`}>Open the film room</Link>}</div>
     {report && linked && <Report data={report} clips={linked.clips} filmNote={linked.note} teamId={teamId} gameId={gameId} canEdit={canEdit} wrong={wrong.data!} picked={picked.data!.filter(f => f.season === seasonOf(g.played_on))} starred={starred.data!.map(p => p.event_id)}
       filmSrc={film?.status === 'ready' ? `/api/films/${film.id}/play` : null} />}
     <section><h2>Film</h2><Film gameId={gameId} film={film} limit={filmLimit()} canEdit={canEdit} /></section>

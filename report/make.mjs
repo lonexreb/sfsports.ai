@@ -114,3 +114,21 @@ export function pick(records, gameId, measure, corrections, who, at) {
   const s = oneSeason(records, date, corrections), claim = findClaims({ ...s, games: s.games.slice(0, s.games.findIndex(g => g.id === gameId) + 1) }, gameId).fixes.find(c => c.measure === measure);
   return claim ? { season: seasonOf(date), side: claim.side, headline: writeClaim(claim, s).headline, fix: pickFix(claim, s, gameId, who, at) } : null;
 }
+
+// Every play of one game in order, for watching film. `in` holds each way to find a play: [kind, whose, player].
+export function allPlays({ id, date, record }, corrections = /** @type {any[]} */ ([])) {
+  const s = corrected(joinSeason([{ id, date, record }]), corrections), g = s.games[0], whose = t => t === US ? 'us' : 'them', other = t => whose(t) === 'us' ? 'them' : 'us';
+  const found = e => {
+    const all = k => [k, whose(e.team), e.player ?? null];
+    switch (e.type) {
+      case 'shot': return [all(e.made ? 'made' : 'missed'), ...(e.kind === 'three' ? [all('three')] : []), ...(e.assist ? [['assist', whose(e.team), e.assist]] : [])];
+      case 'ft': return [all('ft')];
+      case 'rebound': return [all(e.off ? 'off' : 'def')];
+      case 'turnover': return [all('turnover'), ...(e.steal ? [['steal', other(e.team), e.steal]] : [])];
+      case 'foul': return [all('foul')];
+      default: return null; // substitutions and period marks are not plays to watch
+    }
+  };
+  const plays = g.events.flatMap(e => { const ways = e.team && found(e); return ways ? [{ id: e.id, ...describe(s, g, e), when: when(e, g), period: e.period, clock: toSeconds(e.clock), about: !!e.noClock, in: ways }] : []; });
+  return { periods: Math.max(...g.events.map(e => e.period)), us: s.teams[US], them: s.teams[g.opp], plays };
+}

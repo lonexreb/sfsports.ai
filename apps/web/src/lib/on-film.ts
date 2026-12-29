@@ -3,7 +3,7 @@ import { clip, usable } from '../../../../report/film.mjs';
 import type { Clip, Report as Data, Track } from './report-types';
 
 // Where each play is on the film, and in plain words why not when we cannot say.
-export function onFilm(report: Data, film: { status: string } | null, track: Track | null): { clips: Record<string, Clip>; note: string | null } {
+export function onFilm(report: Pick<Data, 'periods'> & { plays: Record<string, { period: number; clock: number; about?: boolean; game?: string }> }, film: { status: string } | null, track: Track | null): { clips: Record<string, Clip>; note: string | null } {
   const clips: Record<string, Clip> = {}, none = (note: string) => ({ clips, note });
   if (!film || film.status === 'uploading') return none('Send the film, and the plays behind each number open on it.');
   if (film.status !== 'ready') return none('We are checking the film.');
