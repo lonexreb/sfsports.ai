@@ -2,7 +2,8 @@
 
 No layout is set by hand. Text is read on sample pictures, and the game clock is the text that stays in one place on the
 screen, looks like a clock, and runs down. A clock on the wall moves when the camera turns, so it does not qualify.
-If nothing fits, the answer is None: the film has no usable clock, and we say so instead of guessing.
+If nothing fits, the answer is None: the film has no usable clock, and we say so instead of guessing. A coach can then
+draw a box round it, and the search is made again inside that box only.
 """
 import json, logging, re, subprocess
 from collections import namedtuple
@@ -11,6 +12,7 @@ import numpy as np
 
 Box = namedtuple('Box', 'x0 y0 x1 y1')  # in the pixels of the sample pictures
 WIDE = 1280         # pictures are read at this width at most
+CLOSE = 1920        # and at this width inside a box a coach drew, where the digits may be small
 SAMPLES = 40
 SURE = .8           # the reader's own confidence, from 0 to 1
 _reader = None
@@ -40,11 +42,11 @@ def seconds(text):
 def tool(*args, timeout=600): return subprocess.run(args, capture_output=True, check=True, timeout=timeout).stdout
 
 
-def about(film):
+def about(film, wide=WIDE):
     p = json.loads(tool('ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height:stream_side_data=rotation:format=duration', '-of', 'json', film))
     s = p['streams'][0]; w, h = s['width'], s['height']
     if any(abs(int(d.get('rotation', 0))) % 180 == 90 for d in s.get('side_data_list', [])): w, h = h, w
-    scale = min(1, WIDE / w)
+    scale = min(1, wide / w)
     return float(p['format']['duration']), round(w * scale / 2) * 2, round(h * scale / 2) * 2
 
 
@@ -67,7 +69,7 @@ def same_place(a, b):
     return abs(a.y0 + a.y1 - b.y0 - b.y1) / 2 < tall * .35 and near < tall * .5 and max(a.y1 - a.y0, b.y1 - b.y0) < tall * 1.6
 
 
-def choose(seen):
+def choose(seen, least=5):
     """seen: [(film second, clock seconds, Box)] from the sample pictures. The place of the game clock, or None."""
     groups = []
     for t, v, b in seen:
@@ -78,7 +80,7 @@ def choose(seen):
         """Between two pictures a clock goes down by no more than the time that passed, unless it was reset."""
         g = sorted(g); steps = [(t1 - t0, v0 - v1) for (t0, v0, _), (t1, v1, _) in zip(g, g[1:]) if v1 <= v0]
         return len({v for _, v, _ in g}) >= 4 and len(steps) >= len(g) / 2 and sum(dv <= dt + 2 for dt, dv in steps) >= .85 * len(steps)
-    good = [g for g in groups if len(g) >= 5 and runs_down(g)]
+    good = [g for g in groups if len(g) >= least and runs_down(g)]
     if not good: return None
     b = np.array([x[2] for x in max(good, key=len)])
     pad = np.median(b[:, 3] - b[:, 1]) * .25
@@ -92,9 +94,27 @@ def find(film):
         img = picture(film, t, w, h)
         if img is not None: seen += [(t, v, b) for v, b in clocks_in(img)]
     b = choose(seen)
-    if b is None: return None
+    return None if b is None else inside(b, w, h)
+
+
+def inside(b, w, h):
+    """The box in whole, even pixels, kept on the picture."""
     x0, y0 = max(0, int(b.x0)) // 2 * 2, max(0, int(b.y0)) // 2 * 2
     return Box(x0, y0, x0 + (min(w, int(b.x1) + 1) - x0) // 2 * 2, y0 + (min(h, int(b.y1) + 1) - y0) // 2 * 2)
+
+
+def find_in(film, shares):
+    """The clock inside a box a coach drew: left, top, right and bottom as shares of the picture. The box itself if no text in it stands out."""
+    length, w, h = about(film, CLOSE); area = inside(Box(shares[0] * w, shares[1] * h, shares[2] * w, shares[3] * h), w, h)
+    bigger = min(4, max(1, 120 / (area.y1 - area.y0))); seen = []
+    for t in np.linspace(length * .04, length * .96, SAMPLES):
+        img = picture(film, t, w, h)
+        if img is None: continue
+        part = cv2.resize(img[area.y0:area.y1, area.x0:area.x1], None, fx=bigger, fy=bigger, interpolation=cv2.INTER_CUBIC)
+        # Text that touches the edge of a picture is often missed, so it gets a margin.
+        seen += [(t, v, Box(*(np.array(b) / bigger - 20 + [area.x0, area.y0] * 2))) for v, b in clocks_in(cv2.copyMakeBorder(part, *[int(20 * bigger)] * 4, cv2.BORDER_REPLICATE))]
+    b = choose(seen, 4)
+    return area if b is None else inside(b, w, h)
 
 
 def gap_between_keys(film):
@@ -104,9 +124,9 @@ def gap_between_keys(film):
     return max(np.diff(t)) if len(t) > 5 else 999
 
 
-def readings(film, box):
+def readings(film, box, wide=WIDE):
     """[(film second, clock seconds or None)] through the whole film, about one a second."""
-    _, w, h = about(film); bw, bh = box.x1 - box.x0, box.y1 - box.y0
+    _, w, h = about(film, wide); bw, bh = box.x1 - box.x0, box.y1 - box.y0
     fast = ['-skip_frame', 'nokey'] if gap_between_keys(film) <= 2.1 else []
     take = [] if fast else ['fps=1:round=down']
     if not fast: fast = ['-skip_frame', 'noref', '-skip_loop_filter', 'all']  # a third quicker, and text stays readable

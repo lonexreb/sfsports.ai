@@ -2,8 +2,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Top } from '@/components/top';
 import { db, mustSignIn } from '@/lib/db';
-import { onFilm } from '@/lib/on-film';
-import type { Report as Data, Track } from '@/lib/report-types';
+import { ON_FILM, onFilm } from '@/lib/on-film';
+import type { Report as Data } from '@/lib/report-types';
 import { filmLimit, isId } from '@/lib/rules';
 import { day } from '@/lib/words';
 import { seasonOf } from '../../../../../../../../report/make.mjs';
@@ -16,7 +16,7 @@ export default async function Game({ params }: { params: Promise<{ teamId: strin
   if (!isId(teamId) || !isId(gameId)) notFound();
   const sb = await db();
   const [game, mine, record, wrong, picked, starred] = await Promise.all([
-    sb.from('games').select('opponent, played_on, at_home, points_us, points_them, teams(name), films(id, file_name, bytes, status, problem, seconds, codec, film_clocks(track))').eq('id', gameId).eq('team_id', teamId).maybeSingle(),
+    sb.from('games').select(`opponent, played_on, at_home, points_us, points_them, teams(name), films(id, file_name, bytes, status, problem, seconds, codec, ${ON_FILM})`).eq('id', gameId).eq('team_id', teamId).maybeSingle(),
     sb.from('team_members').select('role').eq('team_id', teamId).eq('user_id', me.id).maybeSingle(),
     sb.from('game_records').select('us:record->game->>us, opp:record->game->>opp, teams:record->teams, final:record->game->final, reports(report)').eq('game_id', gameId).maybeSingle(),
     sb.from('corrections').select('id, event_id, words, accepted').eq('game_id', gameId).order('created_at'),
@@ -28,7 +28,7 @@ export default async function Game({ params }: { params: Promise<{ teamId: strin
   if (!game.data) notFound();
   const g = game.data, film = g.films.find(f => f.status !== 'failed') ?? g.films[0] ?? null, canEdit = !!mine.data && mine.data.role !== 'viewer';
   const r = record.data as { us: string; opp: string; teams: Record<string, { name: string }>; final: Record<string, number>; reports: { report: unknown } | null } | null;
-  const report = (r?.reports?.report ?? null) as Data | null, linked = report && onFilm(report, film, (film?.film_clocks?.track ?? null) as Track | null);
+  const report = (r?.reports?.report ?? null) as Data | null, linked = report && onFilm(report, film);
   return <><Top signedIn /><main className="page">
     <div className="head"><p><Link href={`/teams/${teamId}`}>{g.teams.name}</Link></p><h1>{g.at_home ? '' : 'at '}{g.opponent}</h1>
       <p className="muted">{day(g.played_on)}{g.points_us !== null && `. ${g.points_us > g.points_them! ? 'Won' : g.points_us < g.points_them! ? 'Lost' : 'Tied'} ${g.points_us}-${g.points_them}`}</p>

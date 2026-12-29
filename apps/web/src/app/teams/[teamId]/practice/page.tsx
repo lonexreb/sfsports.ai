@@ -24,7 +24,7 @@ export default async function Practice({ params }: { params: Promise<{ teamId: s
   if (!team.data) notFound();
   const canEdit = !!mine.data && mine.data.role !== 'viewer';
   const games = await reportsFor(sb, teamId, [...new Set([...fixes.map(f => f.game_id), ...stars.data.map(s => s.game_id)])]);
-  const shared = new Map(games.map(g => [g.id, { data: g.report, clips: onFilm(g.report, g.film, g.track).clips, filmSrc: g.film?.status === 'ready' ? `/api/films/${g.film.id}/play` : null, teamId, gameId: g.id, canEdit, wrong: g.wrong, starred: g.starred } satisfies Shared]));
+  const shared = new Map(games.map(g => [g.id, { data: g.report, clips: onFilm(g.report, g.film).clips, filmSrc: g.film?.status === 'ready' ? `/api/films/${g.film.id}/play` : null, teamId, gameId: g.id, canEdit, wrong: g.wrong, starred: g.starred } satisfies Shared]));
   const used = new Set<string>();
   const blocks = fixes.map(f => {
     const all = shared.get(f.game_id), counted = all?.data.follows?.find(x => x.id === f.id)?.numbers[0];

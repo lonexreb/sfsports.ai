@@ -4,7 +4,7 @@ import cv2
 import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
 import scoreboard as S
-from scoreboard import Box, choose, find, readings, seconds
+from scoreboard import Box, choose, find, find_in, readings, seconds
 
 F = {'plain': cv2.FONT_HERSHEY_SIMPLEX, 'double': cv2.FONT_HERSHEY_DUPLEX, 'serif': cv2.FONT_HERSHEY_TRIPLEX}
 # place, size in pixels, letter colour, box colour, font, how the clock is written
@@ -48,6 +48,16 @@ class Styles(unittest.TestCase):
                 self.assertGreater(len(read), .9 * 120)
                 wrong = [(t, v, truth[round(t * 4) / 4]) for t, v in read if abs(v - truth[round(t * 4) / 4]) > 0]
                 self.assertLessEqual(len(wrong), .01 * len(read), wrong[:5])
+
+    def test_inside_a_box_drawn_by_hand(self):
+        with tempfile.TemporaryDirectory() as d:
+            truth = film(d + '/f.mp4', 'small yellow, bottom middle')
+            for loose in ((.45, .9, .56, .99), (.3, .85, .7, 1)):  # close round the clock, and with the scores beside it
+                with self.subTest(loose):
+                    read = [(t, v) for t, v in readings(d + '/f.mp4', find_in(d + '/f.mp4', loose), S.CLOSE) if v is not None]
+                    self.assertGreater(len(read), .9 * 120); self.assertLessEqual(sum(v != truth[round(t * 4) / 4] for t, v in read), .01 * len(read))
+            empty = readings(d + '/f.mp4', find_in(d + '/f.mp4', (.1, .3, .3, .4)), S.CLOSE)
+            self.assertFalse([v for _, v in empty if v is not None], 'nothing is made up where there is no clock')
 
     def test_a_clock_on_the_wall_is_not_used(self):
         with tempfile.TemporaryDirectory() as d: film(d + '/f.mp4', None, wall=True); self.assertIsNone(find(d + '/f.mp4'))

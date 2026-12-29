@@ -50,6 +50,17 @@ class Worker(unittest.TestCase):
         self.assertGreater(len(track), 120); stop = max(track, key=lambda x: x[1] - x[0])
         self.assertEqual(stop[2:], [1, 575]); self.assertAlmostEqual(stop[0], 30, delta=1.5); self.assertAlmostEqual(stop[1], 50, delta=1.5)
 
+    def test_the_clock_is_read_inside_a_box_drawn_by_hand(self):
+        from test_scoreboard import film as draw
+        import scoreboard
+        with tempfile.TemporaryDirectory() as d:
+            draw(d + '/f.mp4', 'small yellow, bottom middle', 160)
+            with open(d + '/f.mp4', 'rb') as f: film = self.send(f.read())
+        worker.ask(f'films?id=eq.{film}', {'clock_box': [.44, .9, .57, .99]}, 'PATCH'); was, find, scoreboard.SAMPLES, scoreboard.find = scoreboard.SAMPLES, scoreboard.find, 14, None  # the search of the whole picture is not used
+        try: worker.work_once(['read_film']); worker.work_once(['read_clock'])
+        finally: scoreboard.SAMPLES, scoreboard.find = was, find
+        track = worker.ask(f'film_clocks?film_id=eq.{film}&select=track', method='GET')[0]['track']; self.assertGreater(len(track), 120)
+
     def test_a_film_with_no_clock_still_plays(self):
         film = self.send(self.film); worker.work_once(['read_film']); worker.work_once(['read_clock'])
         self.assertEqual(self.row(film)['status'], 'ready'); self.assertEqual(worker.ask(f'film_clocks?film_id=eq.{film}&select=track', method='GET'), [{'track': []}])
