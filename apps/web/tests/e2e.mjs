@@ -8,6 +8,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { browser, choose, ok, open, run, shot, signIn, SITE } from './browser.mjs';
 import { page as madeUpPage } from '../../../readers/own-tests/made-up-page.mjs';
+// Side by side, the film and the list keep the same top edge, however far the page or the list has scrolled.
+const level = async (p, what) => { for (const width of [1000, 1440]) { await p.setViewportSize({ width, height: 900 }); for (const y of [0, 200, 600, 5000]) {
+  const gap = await p.evaluate(y => { scrollTo(0, y); document.querySelector('.picks ol').scrollTop = y; const [a, b] = ['.screen', '.picks'].map(q => document.querySelector(q).getBoundingClientRect()); return [a.top - b.top, b.left - a.right, a.bottom - b.bottom]; }, y);
+  assert.ok(gap[0] === 0 && gap[1] > 0 && gap[2] === 0, `${what}: cards level at width ${width}, scrolled ${y}: ${gap}`); } } };
 
 const STORE = 'http://127.0.0.1:54321/storage/v1/s3', MB = 1024 * 1024;
 
@@ -81,7 +85,7 @@ try {
   // No connection: the tag says it is not saved, and saves again later.
   await coach.locator('.room[aria-busy=false]').waitFor(); await coach.context().setOffline(true); await press('Block'); await coach.getByText('1 tag is not saved.').waitFor(); await coach.context().setOffline(false); await press('Save again'); await coach.getByText('not saved').waitFor({ state: 'detached' });
   await coach.locator('.room[aria-busy=false]').waitFor(); await coach.reload(); await coach.getByText('from 12 plays').waitFor(); ok('a tag made without a connection is not lost');
-  await coach.setViewportSize({ width: 1440, height: 900 }); await coach.evaluate(() => scrollTo(0, document.body.scrollHeight)); const [filmBox, sums] = await Promise.all(['.screen', '.totals'].map(q => coach.locator(q).boundingBox())); assert.ok(filmBox.y + filmBox.height <= sums.y, 'the film never covers the totals'); await coach.evaluate(() => scrollTo(0, 330)); if (process.env.SHOTS) await coach.screenshot({ path: `${process.env.SHOTS}/tagging-computer.png` }); await coach.setViewportSize({ width: 390, height: 844 });
+  await coach.setViewportSize({ width: 1440, height: 900 }); await coach.evaluate(() => scrollTo(0, document.body.scrollHeight)); const [filmBox, sums] = await Promise.all(['.screen', '.totals'].map(q => coach.locator(q).boundingBox())); assert.ok(filmBox.y + filmBox.height <= sums.y, 'the film never covers the totals'); await level(coach, 'tags'); await coach.evaluate(() => scrollTo(0, 330)); if (process.env.SHOTS) await coach.screenshot({ path: `${process.env.SHOTS}/tagging-computer.png` }); await coach.setViewportSize({ width: 390, height: 844 });
   await coach.getByRole('link', { name: 'Back to the game' }).click(); await coach.getByLabel('Choose saved page').waitFor({ state: 'attached' }); ok('the film room works before there are any stats');
 
   // The official play-by-play, from a made-up saved page: a wrong file, a wrong date, then the right one.
@@ -132,7 +136,7 @@ try {
   await coach.getByRole('combobox', { name: 'Play', exact: true }).selectOption({ label: 'Threes, made or missed' }); await coach.getByText('1 play, 1 found on the film.').waitFor();
   await coach.getByRole('combobox', { name: 'Player', exact: true }).selectOption({ index: 2 }); await coach.getByText('No plays like that in this game.').waitFor();
   await coach.getByRole('combobox', { name: 'Play', exact: true }).selectOption(''); await coach.getByRole('combobox', { name: 'Team', exact: true }).selectOption(''); await coach.getByText('67 plays').waitFor(); ok('plays filter by kind, team and player');
-  await coach.setViewportSize({ width: 1440, height: 900 }); await coach.locator('.picks li button').first().click(); await at(13, 24); await coach.locator('.room').evaluate(r => r.scrollIntoView()); const last = await coach.getByLabel('Speed').boundingBox(); assert.ok(last.y + last.height <= 900, 'the film and its buttons fit one screen'); await shot(coach, 'film-room-computer');
+  await coach.setViewportSize({ width: 1440, height: 900 }); await coach.locator('.picks li button').first().click(); await at(13, 24); await coach.locator('.room').evaluate(r => r.scrollIntoView()); const last = await coach.getByLabel('Speed').boundingBox(); assert.ok(last.y + last.height <= 900, 'the film and its buttons fit one screen'); await level(coach, 'plays'); await shot(coach, 'film-room-computer');
   await coach.locator('h1').click(); const time = () => coach.evaluate(() => document.querySelector('.room video').currentTime);
   await coach.keyboard.press('n'); await at(33, 44); await coach.keyboard.press('s'); assert.equal(await coach.evaluate(() => document.querySelector('.room video').playbackRate), .5); await coach.keyboard.press('s');
   await coach.keyboard.press(' '); const t0 = await time(); await coach.keyboard.press('ArrowRight'); await at(t0 + 4.9, t0 + 5.1); ok('the keyboard works it');

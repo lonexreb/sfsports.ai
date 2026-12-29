@@ -95,7 +95,7 @@ textarea { padding-block: 10px; line-height: 1.4; resize: vertical; }
 .wrong li { display: grid; gap: 8px; }
 .wrong li + li { border-top: 1px solid var(--rule); padding-top: 18px; }
 .sheet .plays ol { max-height: none; }
-/* The film room: the player stays in view while the plays scroll. */
+/* The film room: two cards side by side, level at the top. The plays scroll inside theirs, so the player stays in view. */
 .page.wide, body:has(.wide) .top > div { max-width: 1440px; }
 @media (min-width: 1000px) { body:has(.room) .top::after { height: 120px; background-position: 0 100%; } }
 .room { display: grid; gap: 20px; align-items: start; grid-template-columns: minmax(0, 1fr); }
@@ -130,10 +130,14 @@ textarea { padding-block: 10px; line-height: 1.4; resize: vertical; }
 .totals td button { font: 700 17px/1 var(--body); color: var(--blue); background: none; border: 0; min-height: 44px; min-width: 44px; padding: 0; text-align: right; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .hush { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (min-width: 1000px) {
-  .room:not(.alone) { grid-template-columns: minmax(0, 1fr) 400px; }
-  .room .screen { position: sticky; top: 16px; }
+  .room:not(.alone) { grid-template-columns: minmax(0, 1fr) 400px; align-items: stretch; }
+  .room > section { align-content: start; }
   .room video { max-height: calc(100vh - 290px); min-height: 280px; }
-  .picks ol { max-height: max(420px, calc(100vh - 330px)); overflow-y: auto; }
+  .picks { display: flex; flex-direction: column; max-height: max(520px, calc(100vh - 32px)); overflow-y: auto;
+    /* A shadow at the foot, covered by white once the end is reached: more is below. */
+    background: linear-gradient(#fff0, var(--white) 60%) bottom / 100% 56px no-repeat local, linear-gradient(#173a9400, #173a9438) bottom / 100% 20px no-repeat, var(--white); }
+  .picks > * { flex: none; }
+  .picks ol { flex: 0 1 auto; min-height: 240px; overflow-y: auto; }
 }
 @media (max-width: 999px) {
   .room .screen { display: contents; }

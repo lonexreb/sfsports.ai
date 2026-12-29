@@ -7,6 +7,8 @@
   },
   "scripts": {
     "start": "node scripts/local.mjs",
+    "backup": "node scripts/copy.mjs backup",
+    "restore": "node scripts/copy.mjs restore",
     "build:demo": "node games/league.mjs && node page/build.mjs && SF_APP=1 node page/build.mjs",
     "test:engine": "node --test engine/own-tests/*.test.mjs readers/own-tests/*.test.mjs checks/*.test.mjs report/*.test.mjs",
     "test:film": "cd film && python3 -m unittest test_film test_scoreboard",
