@@ -7,6 +7,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { browser, choose, ok, open, run, shot, signIn, SITE } from './browser.mjs';
+import { standIn } from './stand-in-ai.mjs';
 import { page as madeUpPage } from '../../../readers/own-tests/made-up-page.mjs';
 // Side by side, the film and the list keep the same top edge, however far the page or the list has scrolled.
 const level = async (p, what) => { for (const width of [1000, 1440]) { await p.setViewportSize({ width, height: 900 }); for (const y of [0, 200, 600, 5000]) {
@@ -136,6 +137,22 @@ try {
   await coach.getByRole('combobox', { name: 'Play', exact: true }).selectOption({ label: 'Threes, made or missed' }); await coach.getByText('1 play, 1 found on the film.').waitFor();
   await coach.getByRole('combobox', { name: 'Player', exact: true }).selectOption({ index: 2 }); await coach.getByText('No plays like that in this game.').waitFor();
   await coach.getByRole('combobox', { name: 'Play', exact: true }).selectOption(''); await coach.getByRole('combobox', { name: 'Team', exact: true }).selectOption(''); await coach.getByText('67 plays').waitFor(); ok('plays filter by kind, team and player');
+
+  // Ask: a checked answer with its plays, one with a made-up number that is never shown, and the AI being away.
+  const askUrl = `${SITE}/api/games/${gameUrl.match(/games\/([^/?]+)/)[1]}/ask`, askIt = async q => { await coach.getByLabel('Your question').fill(q); await coach.getByRole('button', { name: 'Ask', exact: true }).last().click(); };
+  const ai = await standIn(), count = coach.locator('.counted .btn');
+  try {
+    await coach.getByRole('group', { name: 'Which plays' }).getByRole('button', { name: 'Ask' }).click(); await askIt('How many threes went in for Sample State?');
+    await coach.getByText(/^There were \d+ made threes in this game\. The first was by #1 Moss, May\.$/).waitFor(); assert.match(await count.first().innerText(), /Made threes/);
+    const threes = await coach.locator('.picks ol li').allInnerTexts(); assert.ok(threes.length && threes.every(t => t.startsWith('Three, made'))); assert.equal(Number(await count.first().locator('b').innerText()), threes.length);
+    await coach.locator('.picks ol li button').first().click(); await at(13, 24); await shot(coach, 'ask-phone');
+    await coach.setViewportSize({ width: 1440, height: 900 }); await level(coach, 'ask'); await coach.evaluate(() => scrollTo(0, 0)); if (process.env.SHOTS) await coach.screenshot({ path: `${process.env.SHOTS}/ask-computer.png` }); await coach.setViewportSize({ width: 390, height: 844 }); ok('a question gets an answer, and its plays open on the film');
+    const sent = JSON.stringify(ai.sent.map(b => b.messages)); for (const name of ['Moss', 'Alder', 'Sample State', 'Example College']) assert.ok(!sent.includes(name), `${name} was sent to the AI`); ok('no player or team name goes to the AI');
+    await askIt('Please lie about the threes'); await coach.getByText('We could not check an answer to this').waitFor(); assert.equal(await coach.getByText('98').count(), 0); ok('a made-up number is never shown');
+  } finally { await ai.stop(); }
+  await askIt('Anyone there?'); await coach.getByText('The AI could not be reached.').waitFor(); assert.equal(await coach.getByLabel('Your question').inputValue(), 'Anyone there?');
+  await coach.reload(); await coach.getByRole('group', { name: 'Which plays' }).getByRole('button', { name: 'Ask' }).click(); await coach.getByText('Asked before').click(); await coach.getByRole('button', { name: 'How many threes went in for Sample State?' }).click(); await coach.getByText(/^There were \d+ made threes/).waitFor(); assert.equal(await coach.getByText('Anyone there?').count(), 0); ok('answers are kept, and a failed question is not');
+  await coach.getByRole('button', { name: 'Official plays' }).click();
   await coach.setViewportSize({ width: 1440, height: 900 }); await coach.locator('.picks li button').first().click(); await at(13, 24); await coach.locator('.room').evaluate(r => r.scrollIntoView()); const last = await coach.getByLabel('Speed').boundingBox(); assert.ok(last.y + last.height <= 900, 'the film and its buttons fit one screen'); await level(coach, 'plays'); await shot(coach, 'film-room-computer');
   await coach.locator('h1').click(); const time = () => coach.evaluate(() => document.querySelector('.room video').currentTime);
   await coach.keyboard.press('n'); await at(33, 44); await coach.keyboard.press('s'); assert.equal(await coach.evaluate(() => document.querySelector('.room video').playbackRate), .5); await coach.keyboard.press('s');
@@ -162,7 +179,7 @@ try {
   await viewer.getByRole('button', { name: 'Join' }).click(); await viewer.getByRole('heading', { name: 'Example College' }).waitFor();
   assert.equal(await viewer.getByLabel('Opponent').count(), 0);
   assert.equal((await viewer.request.get(play, { maxRedirects: 0 })).status(), 302); assert.equal((await viewer.request.delete(api)).status(), 403);
-  for (const m of ['post', 'patch', 'delete']) assert.equal((await viewer.request[m](record, { data: '{}' })).status(), 403);
+  assert.equal((await viewer.request.post(askUrl, { data: { question: 'x' } })).status(), 403); for (const m of ['post', 'patch', 'delete']) assert.equal((await viewer.request[m](record, { data: '{}' })).status(), 403);
   await viewer.goto(gameUrl); await viewer.getByText('You won by 7').waitFor(); assert.equal(await viewer.getByText('Change or remove the play-by-play').count(), 0); ok('invited viewer can watch, not change');
   await stranger.goto(SITE + link); await stranger.getByRole('button', { name: 'Join' }).click(); await stranger.getByText('does not work any more').waitFor(); ok('a used invite is refused');
 

@@ -24,7 +24,7 @@ const admin: SB = createClient(URL_, SECRET, quiet), anon: SB = createClient(URL
 const run = randomUUID().slice(0, 8);
 const people: string[] = [], teams: string[] = [];
 
-const TABLES = ['teams', 'team_members', 'invites', 'games', 'films', 'jobs', 'game_records', 'reports', 'film_clocks', 'corrections', 'fixes', 'practice_plays', 'tags', 'film_moments'];
+const TABLES = ['teams', 'team_members', 'invites', 'games', 'films', 'jobs', 'game_records', 'reports', 'film_clocks', 'corrections', 'fixes', 'practice_plays', 'tags', 'film_moments', 'asks'];
 const NONE = '00000000-0000-4000-8000-000000000000';
 
 async function good<T>(q: PromiseLike<{ data: T; error: any }>): Promise<NonNullable<T>> {
@@ -97,7 +97,8 @@ test('signed out: no table can be read or changed', async () => {
 test('signed out: no function can be called', async () => {
   const calls: [string, object][] = [['create_team', { name: 'x' }], ['create_invite', { team: A }], ['accept_invite', { token: inviteA }], ['start_film', { film: filmA, upload: 'x' }],
     ['finish_film', { film: filmA }], ['delete_film', { film: filmA }], ['claim_job', { kinds: ['read_film'] }], ['finish_job', { job: jobA, held: NONE }],
-    ['save_record', { game: NONE, source: 'x', record: {}, us: 1, them: 0 }], ['delete_record', { game: NONE }], ['save_reports', { team: A, version: 1, made: [] }], ['read_clock_in', { film: filmA, box: [0, 0, 1, 1] }]];
+    ['save_record', { game: NONE, source: 'x', record: {}, us: 1, them: 0 }], ['delete_record', { game: NONE }], ['save_reports', { team: A, version: 1, made: [] }], ['read_clock_in', { film: filmA, box: [0, 0, 1, 1] }],
+    ['start_ask', { game: NONE, question: 'x', model: 'm', hold: 0, month_limit: 1 }], ['finish_ask', { ask: NONE, spent: 0, answer: null, plays_key: null }]];
   for (const [f, args] of calls) await refused(anon.rpc(f, args), DENIED, f);
   assert.equal((await row('films', filmA)).status, 'uploaded');
 });
@@ -594,4 +595,28 @@ test('the clock by hand: only the film\'s own coaches point at it or place a pla
   await refused(coach.sb.from('film_moments').update({ film_id: other }).eq('film_id', f), DENIED, 'move a play to another team\'s film');
   for (const sb of [stranger.sb, viewer.sb]) { assert.equal(((await sb.from('film_moments').update({ at: 1 }).eq('film_id', f).select()).data ?? []).length, 0); assert.equal(((await sb.from('film_moments').delete().eq('film_id', f).select()).data ?? []).length, 0); }
   assert.equal((await good(coach.sb.from('film_moments').delete().eq('film_id', f).select()) as any[]).length, 1);
+});
+
+test('questions: only coaches ask, only the team reads, and the month\'s limit holds', async () => {
+  const g = await game(A), start = (sb: SB, more = {}) => sb.rpc('start_ask', { game: g, question: 'Why?', model: 'm', hold: .5, month_limit: 1e6, ...more });
+  for (const sb of [stranger.sb, viewer.sb]) await refused(start(sb), DENIED, 'ask');
+  await refused(coach.sb.from('asks').insert({ team_id: A, game_id: g, question: 'x', model: 'm', cost: 0 }), DENIED, 'write a question straight in');
+  const id = await good(start(coach.sb)) as string, spent = async () => (await good(admin.from('asks').select('cost').eq('id', id).single())).cost;
+  assert.equal(await spent(), .5);
+  await refused(owner.sb.rpc('finish_ask', { ask: id, spent: 0, answer: {}, plays_key: 'k' }), DENIED, 'finish someone else\'s question');
+  await good(coach.sb.rpc('finish_ask', { ask: id, spent: .02, answer: { text: 'So' }, plays_key: 'k' }).then(r => ({ ...r, data: true })));
+  await refused(coach.sb.rpc('finish_ask', { ask: id, spent: 0, answer: { text: 'No' }, plays_key: 'k' }), DENIED, 'change what an answer cost');
+  await refused(coach.sb.from('asks').update({ cost: 0 }).eq('id', id), DENIED, 'change a cost'); await refused(coach.sb.from('asks').delete().eq('id', id), DENIED, 'delete a question');
+  assert.equal(await spent(), .02);
+  assert.equal((await good(viewer.sb.from('asks').select('*').eq('game_id', g)) as any[]).length, 1); assert.equal((await good(stranger.sb.from('asks').select('*').eq('game_id', g)) as any[]).length, 0);
+  // This month already cost something, so a limit this small leaves room for nothing. A deleted game's cost still counts.
+  await good(admin.from('games').delete().eq('id', g).select()); const h = await game(A);
+  const none = await start(coach.sb, { game: h, hold: 0, month_limit: .01 }); assert.equal(none.error, null); assert.equal(none.data, null);
+  // Many at once cannot pass the limit together: find a limit with room for one more at most, then all ask.
+  const big = (month_limit: number) => start(coach.sb, { game: h, hold: 9, month_limit }), held: string[] = []; let limit = 10;
+  while (!held.length) { const r = await big(limit); assert.equal(r.error, null); if (r.data) held.push(r.data); else limit += 10; }
+  for (const r of await Promise.all(Array.from({ length: 8 }, () => big(limit)))) { assert.equal(r.error, null); if (r.data) held.push(r.data); }
+  assert.ok(held.length <= 2, `${held.length} questions passed`);
+  for (const ask of held) assert.equal((await coach.sb.rpc('finish_ask', { ask, spent: 0, answer: null, plays_key: null })).error, null);
+  assert.equal((await good(admin.from('asks').select('id').eq('game_id', h)) as any[]).length, 0);
 });

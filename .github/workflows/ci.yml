@@ -44,6 +44,7 @@ jobs:
       - run: npm run typecheck -w apps/web
       - name: Start the app
         run: |
+          export OPENROUTER_API_KEY=stand-in AI_URL=http://127.0.0.1:3999 AI_MONTHLY_LIMIT=1000 # a pretend AI in the tests: nothing is spent
           npm start -w apps/web > web.log 2>&1 &
           for i in $(seq 60); do curl -sf -o /dev/null http://127.0.0.1:3000 && exit 0; sleep 1; done
           cat web.log; exit 1

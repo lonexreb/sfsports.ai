@@ -7,10 +7,11 @@
   },
   "scripts": {
     "start": "node scripts/local.mjs",
+    "ai": "node scripts/ai.mjs",
     "backup": "node scripts/copy.mjs backup",
     "restore": "node scripts/copy.mjs restore",
     "build:demo": "node games/league.mjs && node page/build.mjs && SF_APP=1 node page/build.mjs",
-    "test:engine": "node --test engine/own-tests/*.test.mjs readers/own-tests/*.test.mjs checks/*.test.mjs report/*.test.mjs",
+    "test:engine": "node --test engine/own-tests/*.test.mjs readers/own-tests/*.test.mjs checks/*.test.mjs report/*.test.mjs ask/*.test.mjs",
     "test:film": "cd film && python3 -m unittest test_film test_scoreboard",
     "db:start": "supabase start -x realtime,imgproxy,studio,edge-runtime,logflare,vector,supavisor,postgres-meta",
     "worker": "set -a && . film/.env.local && set +a && python3 film/worker.py",

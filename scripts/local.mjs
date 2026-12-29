@@ -1,6 +1,6 @@
 // npm start: the whole app on your own computer. Needs Node 22 and Docker, nothing else. Ctrl-C stops all of it and keeps your data.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { connect, createServer } from 'node:net';
 import path from 'node:path';
 
@@ -57,7 +57,9 @@ try {
   say('4 of 5  Building the app');
   run('npm', ['run', 'build', '-w', 'apps/web'], { stdio: ['ignore', 'ignore', 'inherit'] });
   say('5 of 5  Starting the app');
-  web = spawn(process.execPath, [path.join(root, 'node_modules/next/dist/bin/next'), 'start', '-H', '127.0.0.1', '-p', String(port)], { cwd: path.join(root, 'apps/web'), stdio: ['ignore', 'ignore', 'inherit'] });
+  // The AI's key and limit, if `npm run ai` saved them. Only the website gets them.
+  const saved = path.join(root, 'apps/web/.env.ai.local'), ai = existsSync(saved) ? Object.fromEntries(readFileSync(saved, 'utf8').trim().split('\n').filter(Boolean).map(l => l.split(/=(.*)/).slice(0, 2))) : {};
+  web = spawn(process.execPath, [path.join(root, 'node_modules/next/dist/bin/next'), 'start', '-H', '127.0.0.1', '-p', String(port)], { cwd: path.join(root, 'apps/web'), env: { ...process.env, ...ai }, stdio: ['ignore', 'ignore', 'inherit'] });
   web.on('exit', () => { if (!stopping) { console.error('\nThe app stopped by itself.'); stop(1); } });
   for (let i = 0; !(await answers(WEB)); i++) { if (i > 60) throw new Error('The app did not start within a minute.'); await wait(1000); }
 } catch (e) { console.error(`\n${e.message}`); await stop(1); }

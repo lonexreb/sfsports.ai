@@ -59,6 +59,16 @@ That starts the database, sign-in, film storage, two film workers and the app, a
 
 Film can be up to 20 GB, and needs about twice its size free in Docker while it is being sent.
 
+### Connect the AI
+
+"Ask" in the film room answers typed questions about a game. It is off until you connect it, and each question costs a few cents.
+
+1. Make an account at [openrouter.ai](https://openrouter.ai), add credit, and make a key with a credit limit that resets every month.
+2. Run `npm run ai`, and paste the key there. It also asks for the most this app may spend a month. Never put the key in this repository or in a chat.
+3. Restart the app.
+
+The AI only turns a question into searches. Our own code finds the plays and counts them (`ask/game.mjs`), and an answer with a number we did not count is never shown (`ask/check.mjs`). Names on the two rosters are swapped for player numbers before anything is sent, film is never sent, and OpenRouter is told to use only services that keep nothing and train on nothing. A name that is on neither roster is sent as you type it. `npm run ai off` turns it off. `AI_MODEL` in `apps/web/.env.ai.local` picks another model.
+
 ### Keep a copy
 
 Stop the app, then run `npm run backup`. It saves everything (people, teams, games, tags and film) to a new folder in `sfsports-backups` in your home folder, or to the folder you name after it. A copy is as big as your film, so an outside drive is a good place. To bring one back, run `npm run restore -- <folder>`. It checks the copy first, and saves what is there now before it replaces it.
