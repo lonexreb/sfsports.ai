@@ -86,7 +86,7 @@ export function FilmRoom({ src, plays: official, clips: placed, note: why, teams
   }; });
   useEffect(() => { const f = (e: KeyboardEvent) => keys.current(e); addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, []);
 
-  const any = official.length > 0 || tags.length > 0 || canEdit, roster = !whose ? [] : byHand ? [...new Set(tags.filter(t => t.whose === whose && t.player !== null).map(t => t.player!))].sort((a, b) => Number(a) - Number(b)).map(no => ({ no, name: '' })) : teams?.[whose].roster ?? [];
+  const any = official.length > 0 || tags.length > 0 || canEdit || !!suggested.read, roster = !whose ? [] : byHand ? [...new Set(tags.filter(t => t.whose === whose && t.player !== null).map(t => t.player!))].sort((a, b) => Number(a) - Number(b)).map(no => ({ no, name: '' })) : teams?.[whose].roster ?? [];
   const clip = on ? clips[on] : null, playing = plays.find(p => p.id === on);
   const playList = <>
       {note ? <p>{note}</p> : <><p className="muted" role="status">{shown.length} {shown.length === 1 ? 'play' : 'plays'}, {ready.length} {byHand || guessing ? 'on this film' : 'found on the film'}.</p>
@@ -116,6 +116,7 @@ export function FilmRoom({ src, plays: official, clips: placed, note: why, teams
       {asking && <AskPanel ask={ask} ai={ai} canEdit={canEdit} />}
       {source === 'official' && canEdit && (help || (reading && drawn)) && <FindClock reading={reading} drawn={drawn} drawing={drawing} draw={draw} />}
       {source === 'official' && !drawing && hand.oops && <p className="bad" role="alert">{hand.oops}</p>}
+      {source === 'tags' && it.oops && <p className="bad" role="alert">The AI&rsquo;s play is still on its list: {it.oops}</p>}
       {source === 'tags' && canEdit && <TagPanel names={names} marked={marked} mark={mark} clear={playOn} save={tag} last={last?.text ?? null} undo={() => { remove(last!.id); setLast(null); }} />}
       {failed.length > 0 && <div className="acts"><p className="bad" role="alert">{failed.length} {failed.length === 1 ? 'tag is' : 'tags are'} not saved. {oops}</p><button className="btn" onClick={again}>Save again</button></div>}
       {guessing && plays.length > 0 && playList}

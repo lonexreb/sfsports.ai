@@ -29,6 +29,17 @@ export async function allTags(sb: Sb, gameId: string) {
   }
 }
 
+export async function allSuggestions(sb: Sb, filmId: string) {
+  const read = (from: number) => sb.from('suggestions').select('id, at, whose, player, kind, made, sure, kept').eq('film_id', filmId).order('at').order('id').range(from, from + 999);
+  const all: NonNullable<Awaited<ReturnType<typeof read>>['data']> = [];
+  for (;;) {
+    const { data, error } = await read(all.length);
+    if (error) throw new Error(error.message);
+    all.push(...data);
+    if (data.length < 1000) return all;
+  }
+}
+
 export type Corrections = { game_id: string; event_id: string; field: string; to_value: unknown }[];
 // The same plays the film room lists: the official ones when there are any, or the coach's own tags.
 export function gameToAsk(g: { id: string; played_on: string; opponent: string; team: string }, record: unknown, corrections: Corrections, tags: Tag[]) {

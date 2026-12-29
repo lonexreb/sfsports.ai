@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Top } from '@/components/top';
-import { aiSettings, allTags, gameToAsk, type Answer } from '@/lib/ask';
+import { aiSettings, allSuggestions, allTags, gameToAsk, type Answer } from '@/lib/ask';
 import { db, mustSignIn } from '@/lib/db';
 import { ON_FILM, onFilm } from '@/lib/on-film';
 import { isId } from '@/lib/rules';
@@ -33,10 +33,9 @@ export default async function FilmRoomPage({ params }: { params: Promise<{ teamI
   const g = game.data, film = g.films.find(f => f.status === 'ready');
   const all = record.data && allPlays({ id: gameId, date: g.played_on, record: record.data.record }, corrections.data!) as Room;
   const key = asks.data!.length ? gameToAsk({ id: gameId, played_on: g.played_on, opponent: g.opponent, team: g.teams.name }, record.data?.record ?? null, corrections.data!, tags).key : null, ai = aiSettings();
-  const seen = film ? await sb.from('suggestions').select('id, at, whose, player, kind, made, sure, kept').eq('film_id', film.id).order('at').order('id').limit(1000) : { data: [], error: null };
-  if (seen.error) throw new Error(seen.error.message);
-  const r = film?.film_reads, parts = r ? [Math.floor(r.from_s / PIECE), Math.ceil(r.until_s / PIECE)] as const : null, checked = seen.data.filter(s => s.kept !== null);
-  const suggested = { kept: checked.filter(s => s.kept).length, decided: checked.length, plays: seen.data.filter(s => s.kept === null),
+  const seen = film?.film_reads ? await allSuggestions(sb, film.id) : [];
+  const r = film?.film_reads, parts = r ? [Math.floor(r.from_s / PIECE), Math.ceil(r.until_s / PIECE)] as const : null, checked = seen.filter(s => s.kept !== null);
+  const suggested = { kept: checked.filter(s => s.kept).length, decided: checked.length, plays: seen.filter(s => s.kept === null),
     read: r && parts ? { us: r.us, them: r.them, from: r.from_s, until: r.until_s, cost: Number(r.cost), state: r.state, problem: r.problem, share: r.done.filter(n => n >= parts[0] && n < parts[1]).length / (parts[1] - parts[0]) } : null } as Suggested;
   const linked = all && film && onFilm({ periods: all.periods, plays: Object.fromEntries(all.plays.map(p => [p.id, p])) }, film);
   return <><Top signedIn /><main className="page wide">

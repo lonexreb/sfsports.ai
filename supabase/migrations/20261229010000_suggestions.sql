@@ -79,15 +79,17 @@ revoke all on function public.read_plays, public.stop_read_plays, public.decide 
 grant execute on function public.read_plays, public.stop_read_plays, public.decide to authenticated;
 
 -- ---------- for our own worker only ----------
+alter table private.ask_costs add column film_id uuid; -- known even after a stop took the job away
 -- Sets the most one piece can cost aside, from the same monthly limit as questions. 'gone': someone stopped it. 'limit': the month is used up.
 create function public.start_piece(job bigint, held uuid, hold numeric, month_limit numeric) returns text
 language plpgsql security definer set search_path = '' as $$
-declare made uuid := gen_random_uuid();
+declare made uuid := gen_random_uuid(); f uuid;
 begin
-  if not exists (select 1 from public.jobs j where j.id = job and j.lease = held and j.done_at is null and j.failed_at is null) then return 'gone'; end if;
+  select j.film_id into f from public.jobs j where j.id = job and j.lease = held and j.done_at is null and j.failed_at is null;
+  if f is null then return 'gone'; end if;
   perform pg_advisory_xact_lock(hashtextextended('asks', 0));
   if (select coalesce(sum(c.cost), 0) from private.ask_costs c where c.at >= date_trunc('month', now() at time zone 'utc') at time zone 'utc') + hold > month_limit then return 'limit'; end if;
-  insert into private.ask_costs (ask_id, cost) values (made, hold);
+  insert into private.ask_costs (ask_id, cost, film_id) values (made, hold, f);
   return made::text;
 end $$;
 
@@ -96,8 +98,7 @@ create function public.finish_piece(job bigint, held uuid, piece uuid, spent num
 language plpgsql security definer set search_path = '' as $$
 declare f uuid; t uuid;
 begin
-  update private.ask_costs c set cost = spent where c.ask_id = piece;
-  select j.film_id into f from public.jobs j where j.id = job;
+  update private.ask_costs c set cost = spent where c.ask_id = piece returning c.film_id into f;
   update public.film_reads r set cost = r.cost + spent where r.film_id = f;
   if plays is null then return true; end if;
   update public.jobs j set leased_until = greatest(j.leased_until, now() + interval '20 minutes'), attempts = 1 where j.id = job and j.lease = held and j.done_at is null and j.failed_at is null; -- it is getting on, so earlier trouble no longer counts
@@ -107,7 +108,7 @@ begin
   insert into public.suggestions (film_id, team_id, part, at, whose, player, kind, made, sure)
     select f, t, finish_piece.part, p.at, p.whose, p.player, p.kind, p.made, p.sure from jsonb_to_recordset(plays) p(at real, whose text, player text, kind text, made boolean, sure boolean)
     -- a play on the edge of two pieces can be seen in both
-    where not exists (select 1 from public.suggestions s where s.film_id = f and s.kind = p.kind and s.whose = p.whose and abs(s.at - p.at) < 2);
+    where not exists (select 1 from public.suggestions s where s.film_id = f and s.kind = p.kind and s.whose = p.whose and abs(s.at - p.at) < 2 and (s.player = p.player or s.player is null or p.player is null));
   return true;
 end $$;
 revoke all on function public.start_piece, public.finish_piece from public, anon, authenticated;
@@ -142,6 +143,7 @@ create or replace function public.finish_job(job bigint, held uuid, facts jsonb 
 language plpgsql security definer set search_path = '' as $$
 declare j public.jobs; why text := left(finish_job.problem, 500);
 begin
+  perform 1 from public.film_reads r where r.film_id = (select x.film_id from public.jobs x where x.id = job) for update; -- first here everywhere, so a stop at the same moment cannot lock up with this
   select * into j from public.jobs where id = job and lease = held and done_at is null and failed_at is null for update;
   if j.id is null then return false; end if;
   if why is null then

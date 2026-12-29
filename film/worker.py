@@ -104,8 +104,14 @@ def check(film):
     return facts(json.loads(out.stdout))
 
 
-def work_once(kinds=tuple(LEASE)):
+def able():
+    """Without an AI key, the AI's jobs are left for a worker that has one."""
+    return [k for k in LEASE if k != 'read_plays' or os.environ.get('OPENROUTER_API_KEY')]
+
+
+def work_once(kinds=None):
     """Does one job. False when nothing is waiting."""
+    kinds = kinds or able()
     jobs = next((j for k in kinds if (j := ask('rpc/claim_job', {'kinds': [k], 'lease_seconds': LEASE[k]}))), None)  # quick jobs first
     if not jobs: return False
     job, answer = jobs[0], {}
@@ -126,7 +132,7 @@ def work_once(kinds=tuple(LEASE)):
 
 if __name__ == '__main__':
     once = '--once' in sys.argv
-    kinds = [sys.argv[sys.argv.index('--kind') + 1]] if '--kind' in sys.argv else list(LEASE)
+    kinds = [sys.argv[sys.argv.index('--kind') + 1]] if '--kind' in sys.argv else able()
     while True:
         try: busy = work_once(kinds)
         except OSError as e:  # the database cannot be reached

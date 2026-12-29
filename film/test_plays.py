@@ -95,7 +95,17 @@ class Watching(unittest.TestCase):
         def say(n, b):
             worker.ask(f'jobs?film_id=eq.{film}', method='DELETE'); return 200, [GOOD]
         with StandIn(say): self.go()
-        self.assertEqual(self.seen(film), []); self.assertEqual(self.read(film)['done'], [])
+        self.assertEqual(self.seen(film), []); self.assertEqual(self.read(film)['done'], []); self.assertGreater(float(self.read(film)['cost']), 0, 'what was already sent still shows as spent')
+
+    def test_two_players_at_an_edge_are_two_plays(self):
+        film = self.start(); off = {**GOOD, 'kind': 'off', 'made': None}
+        with StandIn(lambda n, b: (200, [{**off, 'time': 29.5, 'number': '12'}, {**off, 'time': 30.5, 'number': '34'}])): self.go()
+        self.assertEqual(len(self.seen(film)), 2)
+
+    def test_a_worker_without_a_key_leaves_it_waiting(self):
+        self.start(); was = os.environ.pop('OPENROUTER_API_KEY', None)
+        try: self.assertFalse(worker.work_once())
+        finally: os.environ.update({'OPENROUTER_API_KEY': was} if was else {})
 
     def test_without_a_key_it_says_so(self):
         film = self.start(); was = os.environ.pop('OPENROUTER_API_KEY', None)
