@@ -191,3 +191,5 @@ textarea { padding-block: 10px; line-height: 1.4; resize: vertical; }
   .plays li { min-height: 0; padding: 4px 10px; break-inside: avoid; }
   .drill { min-height: 60pt; border: 1px solid var(--rule); padding: 8px; white-space: pre-wrap; }
 }
+.picks li:has(.verdict) { flex-wrap: wrap; }
+.verdict { display: flex; gap: 4px; }

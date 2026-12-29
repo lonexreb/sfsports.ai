@@ -15,7 +15,7 @@
     "test:film": "cd film && python3 -m unittest test_film test_scoreboard",
     "db:start": "supabase start -x realtime,imgproxy,studio,edge-runtime,logflare,vector,supavisor,postgres-meta",
     "worker": "set -a && . film/.env.local && set +a && python3 film/worker.py",
-    "test:worker": "set -a && . film/.env.local && set +a && cd film && python3 -m unittest test_worker.py"
+    "test:worker": "set -a && . film/.env.local && set +a && cd film && python3 -m unittest test_worker test_plays"
   },
   "devDependencies": {
     "playwright": "1.63.0",

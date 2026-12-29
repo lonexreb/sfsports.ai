@@ -1,8 +1,9 @@
 // The whole path in a real browser, against the local database, mailbox and film storage.
 // Needs: npm run db:start, then in apps/web: npm run dev:env, npm run build, npm start.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -87,6 +88,15 @@ try {
   await coach.locator('.room[aria-busy=false]').waitFor(); await coach.context().setOffline(true); await press('Block'); await coach.getByText('1 tag is not saved.').waitFor(); await coach.context().setOffline(false); await press('Save again'); await coach.getByText('not saved').waitFor({ state: 'detached' });
   await coach.locator('.room[aria-busy=false]').waitFor(); await coach.reload(); await coach.getByText('from 12 plays').waitFor(); ok('a tag made without a connection is not lost');
   await coach.setViewportSize({ width: 1440, height: 900 }); await coach.evaluate(() => scrollTo(0, document.body.scrollHeight)); const [filmBox, sums] = await Promise.all(['.screen', '.totals'].map(q => coach.locator(q).boundingBox())); assert.ok(filmBox.y + filmBox.height <= sums.y, 'the film never covers the totals'); await level(coach, 'tags'); await coach.evaluate(() => scrollTo(0, 330)); if (process.env.SHOTS) await coach.screenshot({ path: `${process.env.SHOTS}/tagging-computer.png` }); await coach.setViewportSize({ width: 390, height: 844 });
+  // The AI watches the film. Its plays count only once a coach keeps them.
+  const work = () => execFileSync('python3', ['worker.py', '--once', '--kind', 'read_plays'], { cwd: new URL('../../../film', import.meta.url), stdio: 'pipe', env: { ...process.env, ...Object.fromEntries(readFileSync(new URL('../../../film/.env.local', import.meta.url), 'utf8').trim().split('\n').map(l => l.split(/=(.*)/).slice(0, 2))), OPENROUTER_API_KEY: 'stand-in', AI_URL: 'http://127.0.0.1:3999', AI_MONTHLY_LIMIT: '1000' } });
+  const tab = name => coach.getByRole('group', { name: 'Which plays' }).getByRole('button', { name }).click(), guesses = coach.locator('.picks ol li'); await tab('AI plays');
+  assert.ok(await coach.getByRole('button', { name: 'Watch the whole film' }).isDisabled()); await coach.getByLabel('Example College wear').fill('White'); await coach.getByLabel('Sample State wear').fill('Black'); await coach.getByRole('button', { name: 'Watch the whole film' }).click(); await coach.getByText('0% done').waitFor();
+  const watcher = spawn(process.execPath, [new URL('./stand-in-ai.mjs', import.meta.url).pathname], { stdio: ['ignore', 'pipe', 'inherit'] }); await new Promise(r => watcher.stdout.once('data', r)); try { work(); } finally { watcher.kill(); }
+  await coach.getByText('This film has cost $0.04').waitFor(); assert.equal(await guesses.count(), 3); await coach.getByText('from 12 plays').waitFor(); assert.match(await guesses.nth(1).innerText(), /unsure/); await shot(coach, 'ai-plays-phone'); ok('the AI suggests plays, and they count for nothing yet');
+  await guesses.first().getByRole('button').first().click(); await coach.waitForFunction(() => { const t = document.querySelector('.room video').currentTime; return t >= 4 && t < 12; }); await coach.setViewportSize({ width: 1440, height: 900 }); await level(coach, 'AI plays'); await coach.evaluate(() => scrollTo(0, 0)); if (process.env.SHOTS) await coach.screenshot({ path: `${process.env.SHOTS}/ai-plays-computer.png` }); await coach.setViewportSize({ width: 390, height: 844 });
+  await coach.getByRole('button', { name: 'Keep Three made, 0:10 on the film' }).click(); await coach.getByText('from 13 plays').waitFor(); await coach.getByRole('button', { name: /^Drop Steal/ }).click(); await coach.getByText('You kept 1 of the 2 plays you checked.').waitFor();
+  await coach.getByRole('button', { name: /^Change Two missed/ }).click(); await coach.getByText('Marked at 0:25.').waitFor(); await press('Two made'); await coach.getByText('from 14 plays').waitFor(); await coach.locator('.room[aria-busy=false]').waitFor(); await coach.reload(); await coach.getByText('from 14 plays').waitFor(); ok('a kept play is counted, a dropped one is not, and a wrong one can be put right');
   await coach.getByRole('link', { name: 'Back to the game' }).click(); await coach.getByLabel('Choose saved page').waitFor({ state: 'attached' }); ok('the film room works before there are any stats');
 
   // The official play-by-play, from a made-up saved page: a wrong file, a wrong date, then the right one.

@@ -24,7 +24,7 @@ const admin: SB = createClient(URL_, SECRET, quiet), anon: SB = createClient(URL
 const run = randomUUID().slice(0, 8);
 const people: string[] = [], teams: string[] = [];
 
-const TABLES = ['teams', 'team_members', 'invites', 'games', 'films', 'jobs', 'game_records', 'reports', 'film_clocks', 'corrections', 'fixes', 'practice_plays', 'tags', 'film_moments', 'asks'];
+const TABLES = ['teams', 'team_members', 'invites', 'games', 'films', 'jobs', 'game_records', 'reports', 'film_clocks', 'corrections', 'fixes', 'practice_plays', 'tags', 'film_moments', 'asks', 'film_reads', 'suggestions'];
 const NONE = '00000000-0000-4000-8000-000000000000';
 
 async function good<T>(q: PromiseLike<{ data: T; error: any }>): Promise<NonNullable<T>> {
@@ -89,7 +89,7 @@ test('signed out: no table can be read or changed', async () => {
   for (const t of TABLES) {
     await refused(anon.from(t).select('*'), DENIED, `read ${t}`);
     await refused(anon.from(t).insert({}), DENIED, `add ${t}`);
-    const col = ['team_members', 'game_records', 'reports', 'film_clocks', 'practice_plays', 'film_moments'].includes(t) ? 'team_id' : 'id', v = t === 'jobs' ? jobA : A;
+    const col = ['team_members', 'game_records', 'reports', 'film_clocks', 'practice_plays', 'film_moments', 'film_reads'].includes(t) ? 'team_id' : 'id', v = t === 'jobs' ? jobA : A;
     await refused(anon.from(t).update(t === 'jobs' ? { kind: 'x' } : { [col]: v }).eq(col, v), DENIED, `change ${t}`);
     await refused(anon.from(t).delete().eq(col, v), DENIED, `delete ${t}`);
   }
@@ -98,7 +98,8 @@ test('signed out: no function can be called', async () => {
   const calls: [string, object][] = [['create_team', { name: 'x' }], ['create_invite', { team: A }], ['accept_invite', { token: inviteA }], ['start_film', { film: filmA, upload: 'x' }],
     ['finish_film', { film: filmA }], ['delete_film', { film: filmA }], ['claim_job', { kinds: ['read_film'] }], ['finish_job', { job: jobA, held: NONE }],
     ['save_record', { game: NONE, source: 'x', record: {}, us: 1, them: 0 }], ['delete_record', { game: NONE }], ['save_reports', { team: A, version: 1, made: [] }], ['read_clock_in', { film: filmA, box: [0, 0, 1, 1] }],
-    ['start_ask', { game: NONE, question: 'x', model: 'm', hold: 0, month_limit: 1 }], ['finish_ask', { ask: NONE, spent: 0, answer: null, plays_key: null }]];
+    ['start_ask', { game: NONE, question: 'x', model: 'm', hold: 0, month_limit: 1 }], ['finish_ask', { ask: NONE, spent: 0, answer: null, plays_key: null }],
+    ['read_plays', { film: filmA, us: 'a', them: 'b', from_s: 0, until_s: 9 }], ['stop_read_plays', { film: filmA }], ['decide', { suggestion: NONE, keep: true }], ['start_piece', { job: jobA, held: NONE, hold: 0, month_limit: 1 }], ['finish_piece', { job: jobA, held: NONE, piece: NONE, spent: 0, part: 0, plays: [] }]];
   for (const [f, args] of calls) await refused(anon.rpc(f, args), DENIED, f);
   assert.equal((await row('films', filmA)).status, 'uploaded');
 });
@@ -619,4 +620,22 @@ test('questions: only coaches ask, only the team reads, and the month\'s limit h
   assert.ok(held.length <= 2, `${held.length} questions passed`);
   for (const ask of held) assert.equal((await coach.sb.rpc('finish_ask', { ask, spent: 0, answer: null, plays_key: null })).error, null);
   assert.equal((await good(admin.from('asks').select('id').eq('game_id', h)) as any[]).length, 0);
+});
+
+test('only coaches start the AI on a film and decide on its plays, and nobody writes them by hand', async () => {
+  const g = await game(A), f = await film(A, g, { status: 'ready', seconds: 600 }), begin = (sb: SB, until_s = 300) => sb.rpc('read_plays', { film: f, us: 'White', them: 'Black', from_s: 0, until_s });
+  for (const [who, p] of Object.entries({ viewer, stranger })) await refused(begin(p.sb), DENIED, `${who} starts the AI`);
+  assert.equal((await begin(coach.sb, 9999)).error, null); await refused(begin(coach.sb), ['P0001'], 'start it twice');
+  assert.equal((await good(viewer.sb.from('film_reads').select('until_s').eq('film_id', f).single())).until_s, 600); assert.equal((await good(stranger.sb.from('film_reads').select('*').eq('film_id', f)) as any[]).length, 0);
+  for (const name of ['start_piece', 'finish_piece']) await refused(coach.sb.rpc(name, name === 'start_piece' ? { job: 1, held: NONE, hold: 0, month_limit: 1 } : { job: 1, held: NONE, piece: NONE, spent: 0, part: 0, plays: [] }), DENIED, name);
+  await refused(viewer.sb.rpc('stop_read_plays', { film: f }), DENIED, 'viewer stops it'); assert.equal((await coach.sb.rpc('stop_read_plays', { film: f })).error, null);
+  assert.equal((await good(admin.from('jobs').select('id').eq('film_id', f)) as any[]).length, 0);
+  const play = { film_id: f, team_id: A, part: 0, at: 5, whose: 'us', player: '7', kind: 'three', made: true, sure: true };
+  await refused(coach.sb.from('suggestions').insert(play), DENIED, 'write a suggestion'); await refused(coach.sb.from('film_reads').update({ cost: 0 }).eq('film_id', f), DENIED, 'change a cost');
+  const [a, b] = await good(admin.from('suggestions').insert([play, { ...play, at: 50 }]).select('id')) as { id: string }[];
+  assert.equal((await good(stranger.sb.from('suggestions').select('*').eq('film_id', f)) as any[]).length, 0);
+  for (const p of [viewer, stranger]) await refused(p.sb.rpc('decide', { suggestion: a!.id, keep: true }), DENIED, 'decide');
+  assert.equal((await coach.sb.rpc('decide', { suggestion: a!.id, keep: true })).error, null); assert.equal((await coach.sb.rpc('decide', { suggestion: b!.id, keep: false })).error, null);
+  await refused(coach.sb.rpc('decide', { suggestion: b!.id, keep: true }), DENIED, 'decide twice');
+  assert.deepEqual(await good(admin.from('tags').select('id, at, kind, made, player, film_bytes, added_by').eq('game_id', g)), [{ id: a!.id, at: 5, kind: 'three', made: true, player: '7', film_bytes: 1000, added_by: coach.id }]);
 });
