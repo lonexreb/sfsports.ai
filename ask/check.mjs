@@ -28,12 +28,14 @@ const TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy:
 const WORDS = { none: 0, zero: 0, ...ONES, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, ...TENS, hundred: 100, once: 1, twice: 2, couple: 2, dozen: 12 };
 const any = o => Object.keys(o).join('|');
 // Words that look like numbers and are not: "a three-pointer", "hit a three", "no one", "one-on-one".
-const NOT = /\b(?:two|three|2|3)[ -]?(?:pt|point)(?:er)?s?\b|\b(?<=\b(?:a|another|each|every|open|corner|tying|winning) )(?:two|three)\b(?! (?:of|more|\w+s)\b)|\b(?:no|any|every|some|this|that|which|each)[ -]?one\b|\bone(?:[ -]on[ -]one| another)\b/gi;
+const NOT = /\b(?:two|three|2|3)[ -]?(?:pt|point)(?:er)?s?\b|\b(?<=\b(?:a|another|each|every|open|corner|tying|winning) )(?:two|three)\b(?=\s*(?:[.,;:!?)]|$)| (?:to|at|in|from|with|by|that|and|or|but|before|after|tied|put|cut|gave|made)\b)|\b(?:no|any|every|some|this|that|which|each)[ -]?one\b|\bone(?:[ -]on[ -]one| another)\b/gi;
 // "Half of their shots" is 50%. "The second half" is a part of the game.
 const HALF = /(?<!\b(?:first|second|1st|2nd|this|that|each|either|last|other|the|a) )\bhalf(?= (?:of|the|their|our|his|her|its)\b)|(?<=\b(?:about|around|nearly|almost|over|under|than|only|just|exactly) )half\b/gi;
 // The numbers in a text, each kind kept apart: "6:20" is a clock time and never a 6, "45-41" is a score, "40%" is not a 40, and "5 minutes" is not a 5.
 export function numbersIn(text) {
-  const plain = text.replace(TOKEN, ' ').replace(HALF, '50%').replace(NOT, ' ').replace(new RegExp(`\\b(${any(TENS)})[ -](${any(ONES)})\\b`, 'gi'), (_, t, o) => String(TENS[t.toLowerCase()] + ONES[o.toLowerCase()])).replace(new RegExp(`\\b(?:${any(WORDS)})\\b`, 'gi'), w => String(WORDS[w.toLowerCase()]));
+  const plain = text.replace(TOKEN, ' ').replace(HALF, '50%').replace(NOT, ' ').replace(new RegExp(`\\b(${any(TENS)})[ -](${any(ONES)})\\b`, 'gi'), (_, t, o) => String(TENS[t.toLowerCase()] + ONES[o.toLowerCase()]))
+    .replace(new RegExp(`\\b(?:(${any(ONES)}) )?hundred(?:(?: and)? (\\d{1,2}|${any(WORDS)})\\b(?! hundred))?`, 'gi'), (_, h, r) => String((h ? ONES[h.toLowerCase()] : 1) * 100 + (r ? WORDS[r.toLowerCase()] ?? Number(r) : 0)))
+    .replace(new RegExp(`\\b(?:${any(WORDS)})\\b`, 'gi'), w => String(WORDS[w.toLowerCase()])).replace(/\b(\d+) and a half\b/gi, '$1.5');
   return [...plain.matchAll(/(\d{1,2}:\d{2})|(\d+)\s*[-\u2013]\s*(\d+)|(\d+)(?:st|nd|rd|th)\b|(\d+(?:\.\d+)?)(?:\s*(%|per ?cent\b)|[ -]?(min|sec)(?:ute|ond)?s?\b)?/gi)]
     .map(([, clock, a, b, nth, n, percent, time]) => clock ? clock.replace(/^0(?=\d:)/, '') : a ? `${a}-${b}` : nth ? `${nth}th` : `${Number(n)}${percent ? '%' : time ? ` ${time.toLowerCase()}` : ''}`);
 }

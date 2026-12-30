@@ -57,7 +57,8 @@ test('numbers of different kinds are never mixed up', () => {
   const c = new Counted(); c.add('6:20 left', '45-41'); assert.deepEqual(strange('We made 6 and trailed 41-45 at 6:20', c), ['6']);
   assert.deepEqual(numbersIn('One miss, a hundred, twenty-one, none, forty percent, in the last five minutes'), ['1', '100', '21', '0', '40%', '5 min']);
   assert.deepEqual(numbersIn('Half of their shots, and about half. No one hit a three in the second half of the game, one-on-one.'), ['50%', '50%']);
-  assert.deepEqual(numbersIn('A three tied it. They made three. The three turnovers'), ['3', '3']);
+  assert.deepEqual(numbersIn('A three tied it. They hit a three. They made three. The three turnovers, a three-turnover stretch, a two-minute stretch'), ['3', '3', '3', '2 min']);
+  assert.deepEqual(numbersIn('One hundred, two hundred and five, a hundred and twenty-one, in two and a half minutes'), ['100', '205', '121', '2.5 min']);
 });
 
 test('a checked answer carries its searches and plays', async () => {

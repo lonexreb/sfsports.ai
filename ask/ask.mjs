@@ -63,7 +63,7 @@ export async function ask({ question, game, report = null, model, send }) {
       return { ...out, plays: r.plays.length, list: lines };
     }
     if (name === 'find_runs') {
-      const all = runs(game, Math.max(5, args.least || 0)); if (!all.length) return { search: keep(`Runs of ${Math.max(5, args.least || 0)} points or more`, [], 'None'), runs: [], note: 'No run that long.' };
+      const all = runs(game, Math.max(5, args.least || 0)); if (!all.length) { const n = keep(`Runs of ${Math.max(5, args.least || 0)} points or more`, [], 'None'); proof[n - 1].add(0); return { search: n, runs: [], note: 'No run that long. Say so without the size.' }; }
       return { runs: all.slice(0, 8).map(r => {
         const n = keep(`${game.names[r.whose]} run`, r.plays, `${r.points}-0`), a = r.plays[0], z = r.plays.at(-1), span = a.period ? `${periodWords(game, a.period)} ${mmss(a.clock)} left to ${periodWords(game, z.period)} ${mmss(z.clock)} left` : 'tagged on film';
         const out = { search: n, whose: r.whose, run: `${r.points}-0`, points: r.points, when: span, score_before: a.before.join('-'), score_after: z.after.join('-') };
