@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeReports } from '../report/make.mjs';
 import { ask, TOOLS } from './ask.mjs';
-import { Counted, hideNames, numbersIn, showNames } from './check.mjs';
+import { Counted, hideNames, numbersIn, showNames, strange } from './check.mjs';
 import { count, fromRecord, fromTags, runs, search } from './game.mjs';
 
 const league = JSON.parse(readFileSync(new URL('../games/league.json', import.meta.url), 'utf8'));
@@ -53,8 +53,11 @@ test('names are swapped for numbers before anything is sent, and put back after'
   assert.equal(showNames('[us 4] beat [them 9]', people), '#4 Long, May beat Sample State #9 Bo Long');
 });
 test('numbers of different kinds are never mixed up', () => {
-  assert.deepEqual(numbersIn('With 6:20 left in the 2nd half we hit five of 12 threes, 41.7%, and led 45-41. [us 23] hit two three-pointers'), ['6:20', '2th', '5', '12', '41.7', '45-41', '2']);
-  const c = new Counted(); c.add('6:20 left', '45-41'); assert.deepEqual(c.strange('We made 6 and trailed 41-45 at 6:20'), ['6']);
+  assert.deepEqual(numbersIn('With 6:20 left in the 2nd half we hit five of 12 threes, 41.7%, and led 45-41. [us 23] hit two three-pointers'), ['6:20', '2th', '5', '12', '41.7%', '45-41', '2']);
+  const c = new Counted(); c.add('6:20 left', '45-41'); assert.deepEqual(strange('We made 6 and trailed 41-45 at 6:20', c), ['6']);
+  assert.deepEqual(numbersIn('One miss, a hundred, twenty-one, none, forty percent, in the last five minutes'), ['1', '100', '21', '0', '40%', '5 min']);
+  assert.deepEqual(numbersIn('Half of their shots, and about half. No one hit a three in the second half of the game, one-on-one.'), ['50%', '50%']);
+  assert.deepEqual(numbersIn('A three tied it. They made three. The three turnovers'), ['3', '3']);
 });
 
 test('a checked answer carries its searches and plays', async () => {
@@ -79,10 +82,23 @@ test('a made-up number is sent back, and is never shown', async () => {
     const x = script(call('find_plays', find('three')), call('answer', args)); assert.equal((await ask({ question: 'x', game, model: 'm', send: x.send })).ok, false, args.text);
   }
 });
+test('a number the coach typed, or one from another search, proves nothing', async () => {
+  const says = async (question, text, searches, ...before) => ask({ question, game, model: 'm', send: script(...before, call('answer', { text, searches, plays: [] })).send }), ours = call('find_plays', find('three', { whose: 'us' })), n = search(game, find('three', { whose: 'us' })).plays.length;
+  assert.equal((await says('Did we make 40 threes?', 'We made 40 threes.', [1], ours)).ok, false);
+  assert.equal((await says('Did we take many threes?', `We took ${n} threes.`, [1], ours)).ok, true);
+  const all = search(game, find('any')).plays.length; assert.equal((await says('Plays?', `There were ${all} plays.`, [1], ours, call('find_plays', find('any')))).ok, false);
+  assert.equal((await says('How were the last 5 minutes?', 'In the last 5 minutes, watch these.', [1], ours)).ok, true);
+});
+test('an answer that names no search is never shown in the AI’s words', async () => {
+  const bare = call('answer', { text: 'We lost because we got tired.', searches: [], plays: [] }), x = script(bare), a = await ask({ question: 'Why?', game, model: 'm', send: x.send });
+  assert.equal(a.ok, false); assert.doesNotMatch(a.text, /tired/); assert.equal(x.sent.length, 1);
+  const y = script(call('find_plays', find('three')), bare), b = await ask({ question: 'Why?', game, model: 'm', send: y.send }); // reminded once to name its search
+  assert.equal(b.ok, false); assert.doesNotMatch(b.text, /tired/); assert.equal(y.sent.length, 3); assert.ok(b.found[0].plays.length);
+});
 test('a question stops at its price, survives nonsense, and passes on what a failure cost', async () => {
   const dear = script({ ...call('find_plays', find('any')), usage: { cost: .3 } }); assert.equal((await ask({ question: 'x', game, model: 'm', send: dear.send })).cost, .3); assert.equal(dear.sent.length, 1);
   const odd = script({ usage: {}, choices: [{ message: { role: 'assistant', content: 'Hello' } }] }, { usage: { cost: 0 }, choices: [{ message: { role: 'assistant', tool_calls: [{ id: 'z', function: { name: 'find_plays', arguments: '{oops' } }] } }] }, call('nothing', {}), call('answer', { text: 'I can only help with this game.', searches: [], plays: [] }));
-  const a = await ask({ question: 'x', game, model: 'm', send: odd.send }); assert.equal(a.ok, true); assert.deepEqual(a.show, []); assert.ok(a.cost > .1);
+  const a = await ask({ question: 'x', game, model: 'm', send: odd.send }); assert.equal(a.ok, false); assert.match(a.text, /cannot answer that/); assert.deepEqual(a.show, []); assert.ok(a.cost > .1);
   let n = 0; await assert.rejects(ask({ question: 'x', game, model: 'm', send: async () => { if (n++) throw new Error('down'); return call('find_plays', find('any')); } }), e => e.cost === .01);
 });
 test('the tools keep to the strict schema rules', () => { const walk = s => { if (s.properties) { assert.equal(s.additionalProperties, false); assert.deepEqual(s.required, Object.keys(s.properties)); Object.values(s.properties).forEach(walk); } }; for (const t of TOOLS) walk(t.function.parameters); });
