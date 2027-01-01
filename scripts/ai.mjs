@@ -3,8 +3,9 @@ import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from '
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 
-const FILE = path.join(import.meta.dirname, '../apps/web/.env.ai.local'), API = process.env.AI_URL || 'https://openrouter.ai/api/v1';
+const FILE = path.join(import.meta.dirname, '../apps/web/.env.ai.local');
 const had = existsSync(FILE) ? Object.fromEntries(readFileSync(FILE, 'utf8').trim().split('\n').filter(Boolean).map(l => l.split(/=(.*)/).slice(0, 2))) : {};
+const API = had.AI_URL || 'https://openrouter.ai/api/v1'; // never an address from the environment: the key a person pastes is sent there
 // Written beside the old file and then swapped in, readable by you alone.
 function save(settings) {
   const next = `${FILE}.new`;

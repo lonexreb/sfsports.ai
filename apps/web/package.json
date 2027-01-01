@@ -2,7 +2,7 @@
   "name": "@sfsports/web",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "env -u OPENROUTER_API_KEY -u AI_MONTHLY_LIMIT -u AI_MODEL -u AI_FILM_MODEL -u AI_URL next dev",
     "build": "npm run sample && next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
